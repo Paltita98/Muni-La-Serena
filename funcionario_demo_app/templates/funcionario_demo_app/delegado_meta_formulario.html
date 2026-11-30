@@ -1,33 +1,55 @@
-{% extends 'funcionario_demo_app/delegado_seccion_base.html' %}
-
-{% block title %}{% if meta %}Editar meta{% else %}Asignar meta{% endif %} - SGR{% endblock %}
-
-{% block section_content %}
-    {% for message in messages %}<p class="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{{ message }}</p>{% endfor %}
-    <section class="max-w-3xl border-y border-gray-200 bg-white" aria-labelledby="goal-form-heading">
-        <div class="border-b border-gray-100 px-5 py-4">
-            <h2 id="goal-form-heading" class="font-bold text-gray-900">{% if meta %}Editar meta{% else %}Asignar meta a funcionarios{% endif %}</h2>
-            <p class="mt-1 text-xs text-gray-500">Período {{ periodo.fecha_inicio|date:'d/m/Y' }} - {{ periodo.fecha_termino|date:'d/m/Y' }}</p>
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if meta %}Editar meta{% else %}Asignar meta{% endif %} - SGR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body class="min-h-screen bg-gray-50 text-gray-800 page-shell">
+    <header class="form-header flex min-h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white px-5 py-3 md:px-8">
+        <div>
+            <p class="text-xs text-gray-500">Metas de la delegación / {{ delegacion.nombre }}</p>
+            <h1 class="mt-1 text-lg font-bold text-gray-900">{% if meta %}Editar meta{% else %}Asignar meta{% endif %}</h1>
         </div>
-        <form method="post" class="space-y-5 p-5">
-            {% csrf_token %}
-            {% if form.non_field_errors %}<div class="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ form.non_field_errors }}</div>{% endif %}
-            {% for field in form %}
-                <div>
-                    <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-gray-700">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
-                    {% if field.name == 'funcionarios' %}
-                        <div class="max-h-64 overflow-y-auto rounded border border-gray-200 bg-gray-50 p-3">{{ field }}</div>
-                    {% else %}
-                        {{ field }}
-                    {% endif %}
-                    {% if field.help_text %}<p class="mt-1 text-xs text-gray-500">{{ field.help_text }}</p>{% endif %}
-                    {% for error in field.errors %}<p class="mt-1 text-xs text-red-700">{{ error }}</p>{% endfor %}
-                </div>
-            {% endfor %}
-            <footer class="flex justify-end gap-3 border-t border-gray-100 pt-4">
-                <a href="{% url 'delegado_metas_view' %}" class="rounded border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancelar</a>
-                <button type="submit" class="rounded bg-red-800 px-4 py-2 text-sm font-semibold text-white hover:bg-red-900">Guardar meta</button>
-            </footer>
-        </form>
-    </section>
-{% endblock %}
+        <a href="{% url 'delegado_metas_view' %}" class="text-sm font-semibold text-red-800 hover:underline">Volver a metas</a>
+    </header>
+    <main class="mx-auto max-w-3xl space-y-4 p-5 md:p-8">
+        {% for message in messages %}<p class="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{{ message }}</p>{% endfor %}
+        <section class="border-y border-gray-200 bg-white" aria-labelledby="goal-form-heading">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 id="goal-form-heading" class="font-bold text-gray-900">{% if meta %}Detalles de la meta{% else %}Detalles de la meta y asignación{% endif %}</h2>
+                <p class="mt-1 text-xs text-gray-500">Período {{ periodo.fecha_inicio|date:'d/m/Y' }} - {{ periodo.fecha_termino|date:'d/m/Y' }}</p>
+            </div>
+            <form method="post" class="space-y-5 p-5">
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ form.non_field_errors }}</div>{% endif %}
+                {% for field in form %}
+                    <div>
+                        <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-gray-700">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                        {% if field.name == 'funcionarios' %}
+                            <div class="max-h-64 overflow-y-auto rounded border border-gray-200 bg-gray-50 p-3">
+                                {% for funcionario_option in field %}
+                                    <div class="py-1 text-sm text-gray-800">{{ funcionario_option }}</div>
+                                {% empty %}
+                                    <p class="text-sm text-gray-500">No hay funcionarios de esta delegación que correspondan al cargo del ítem.</p>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            {{ field }}
+                        {% endif %}
+                        {% if field.help_text %}<p class="mt-1 text-xs text-gray-500">{{ field.help_text }}</p>{% endif %}
+                        {% for error in field.errors %}<p class="mt-1 text-xs text-red-700">{{ error }}</p>{% endfor %}
+                    </div>
+                {% endfor %}
+                <footer class="flex justify-end gap-3 border-t border-gray-100 pt-4">
+                    <a href="{% url 'delegado_metas_view' %}" class="rounded border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancelar</a>
+                    <button type="submit" class="rounded bg-red-800 px-4 py-2 text-sm font-semibold text-white hover:bg-red-900">Guardar meta</button>
+                </footer>
+            </form>
+        </section>
+    </main>
+</body>
+</html>

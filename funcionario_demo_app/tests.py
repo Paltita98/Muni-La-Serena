@@ -36,6 +36,7 @@ from admin_demo_app.models import (
 from .forms import (
     ActividadForm,
     AtencionSocialForm,
+    DelegadoMetaForm,
     EvidenciaForm,
     ImageEvidenceField,
     VerificacionEvidenciaForm,
@@ -139,6 +140,34 @@ class AgendaTemplateTests(SimpleTestCase):
 
         self.assertIn('<option value="ingresado">Ingresado</option>', template)
         self.assertIn("ingresado: { label: 'Ingresado', className: 'info' }", template)
+
+
+class DelegadoMetaFormTests(SimpleTestCase):
+    def test_staff_queryset_is_limited_to_delegation_without_status_filter(self):
+        delegation = SimpleNamespace(pk=14)
+        active_staff_queryset = Mock()
+        delegation_staff_queryset = Mock()
+
+        with patch(
+            'funcionario_demo_app.forms.Usuario.objects.filter',
+            side_effect=[active_staff_queryset, delegation_staff_queryset],
+        ):
+            form = DelegadoMetaForm(delegacion=delegation)
+
+        delegation_staff_queryset.filter.assert_not_called()
+        self.assertIs(
+            form.fields['funcionarios'].queryset,
+            delegation_staff_queryset.order_by.return_value.all.return_value,
+        )
+        self.assertTrue(form.fields['funcionarios'].required)
+        self.assertEqual(form.fields['funcionarios'].widget.__class__.__name__, 'CheckboxSelectMultiple')
+
+    def test_goal_form_does_not_extend_sidebar_layout(self):
+        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'delegado_meta_formulario.html'
+        template = template_path.read_text(encoding='utf-8')
+
+        self.assertNotIn('delegado_seccion_base.html', template)
+        self.assertNotIn('_delegado_sidebar.html', template)
 
 
 class FlujoCompromisosTests(TestCase):
