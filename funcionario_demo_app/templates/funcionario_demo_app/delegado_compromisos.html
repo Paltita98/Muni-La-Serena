@@ -21,6 +21,7 @@
                 <a href="{% url 'delegado_compromiso_nuevo_view' %}" class="inline-flex items-center gap-2 bg-red-700 hover:bg-red-800 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition">
                     <span aria-hidden="true">+</span> Asignar compromiso
                 </a>
+                {% include 'main/_notification_bell.html' %}
             </header>
 
             <div class="p-5 md:p-8 space-y-5">

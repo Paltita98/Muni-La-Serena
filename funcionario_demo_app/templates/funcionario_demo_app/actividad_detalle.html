@@ -21,7 +21,10 @@
                 <p class="text-xs text-gray-500">Actividad {{ actividad.codigo_evidencia }}</p>
                 <h1 class="mt-1 text-2xl font-bold text-gray-900">{% if is_delegado %}Gestionar actividad{% else %}Detalle de actividad{% endif %}</h1>
             </div>
-            <a href="{% if is_delegado %}{% url 'delegado_actividades_view' %}{% else %}{% url 'actividades_view' %}{% endif %}" class="text-sm font-semibold text-red-800 hover:text-red-700">Volver a actividades</a>
+            <div class="flex items-center gap-3">
+                <a href="{% if is_delegado %}{% url 'delegado_actividades_view' %}{% else %}{% url 'actividades_view' %}{% endif %}" class="text-sm font-semibold text-red-800 hover:text-red-700">Volver a actividades</a>
+                {% include 'main/_notification_bell.html' %}
+            </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">

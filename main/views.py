@@ -231,20 +231,17 @@ def buscar_usuarios_directiva_view(request):
     query = request.GET.get('q', '').strip()
     if len(query) < 2:
         return JsonResponse({'results': []})
-    usuarios = Usuario.objects.filter(estado='activo').filter(
-        Q(nombres__icontains=query)
-        | Q(apellidos__icontains=query)
-        | Q(identificador_inst__icontains=query)
-        | Q(email__icontains=query)
-    ).order_by('apellidos', 'nombres')[:10]
+    personas = PersonaUsuaria.objects.filter(
+        Q(nombre__icontains=query) | Q(rut__icontains=query),
+    ).order_by('nombre')[:10]
     return JsonResponse({'results': [
         {
-            'id': usuario.pk,
-            'nombre': f'{usuario.nombres} {usuario.apellidos}'.strip(),
-            'rut': usuario.identificador_inst,
-            'email': usuario.email,
+            'id': persona.pk,
+            'nombre': persona.nombre,
+            'rut': persona.rut or '',
+            'telefono': persona.telefono,
         }
-        for usuario in usuarios
+        for persona in personas
     ]})
 
 
@@ -252,54 +249,25 @@ def buscar_usuarios_directiva_view(request):
 def crear_usuario_directiva_view(request):
     if request.session.get('user_role') not in {'ORGANIZACIONES_COMUNITARIAS', 'COORDINADOR'}:
         return JsonResponse({'error': 'No autorizado.'}, status=403)
-    rut = request.POST.get('identificador_inst', '').strip()
-    nombres = request.POST.get('nombres', '').strip()
-    apellidos = request.POST.get('apellidos', '').strip()
-    email = request.POST.get('email', '').strip().lower()
-    if not all((rut, nombres, apellidos, email)):
-        return JsonResponse({'error': 'Completa RUT, nombres, apellidos y correo.'}, status=400)
-    if Usuario.objects.filter(Q(identificador_inst__iexact=rut) | Q(email__iexact=email)).exists():
-        return JsonResponse({'error': 'Ya existe un usuario con ese RUT o correo.'}, status=400)
-    delegacion = None
-    organizacion_id = request.POST.get('organizacion_id')
-    if request.session.get('user_role') == 'ORGANIZACIONES_COMUNITARIAS':
-        usuario_sesion = _usuario_sesion_activo(request)
-        delegacion = usuario_sesion.delegacion if usuario_sesion else None
-    elif organizacion_id:
-        organizacion = OrganizacionJJVV.objects.filter(pk=organizacion_id).select_related('delegacion').first()
-        delegacion = organizacion.delegacion if organizacion else None
-    elif request.session.get('user_role') == 'COORDINADOR':
-        delegacion = Delegacion.objects.filter(
-            pk=request.POST.get('delegacion_id'),
-            estado='activa',
-        ).first()
-    else:
-        usuario_sesion = _usuario_sesion_activo(request)
-        delegacion = usuario_sesion.delegacion if usuario_sesion else None
-    if delegacion is None:
-        return JsonResponse({'error': 'No se pudo determinar la delegación de quien registra la organización.'}, status=400)
-
-    usuario = Usuario.objects.create(
-        identificador_inst=rut,
-        nombres=nombres,
-        apellidos=apellidos,
-        email=email,
-        password_hash=make_password(secrets.token_urlsafe(24)),
-        debe_cambiar_password=True,
-        estado='activo',
-        delegacion=delegacion,
+    rut = request.POST.get('rut', '').strip().replace('.', '').upper() or None
+    nombre = request.POST.get('nombre', '').strip()
+    telefono = request.POST.get('telefono', '').strip()
+    if not nombre:
+        return JsonResponse({'error': 'Ingresa el nombre de la persona.'}, status=400)
+    if rut and PersonaUsuaria.objects.filter(rut__iexact=rut).exists():
+        return JsonResponse({'error': 'Ya existe una persona con ese RUT. Búscala para seleccionarla.'}, status=400)
+    if rut and len(rut) > 12:
+        return JsonResponse({'error': 'El RUT no puede superar 12 caracteres.'}, status=400)
+    persona = PersonaUsuaria.crear_con_referencia_incremental(
+        rut=rut,
+        nombre=nombre,
+        telefono=telefono,
     )
-    rut_persona = rut if len(rut) <= 12 else None
-    if not rut_persona or not PersonaUsuaria.objects.filter(rut=rut_persona).exists():
-        PersonaUsuaria.crear_con_referencia_incremental(
-            rut=rut_persona,
-            nombre=f'{nombres} {apellidos}'.strip(),
-        )
     return JsonResponse({
-        'id': usuario.pk,
-        'nombre': f'{usuario.nombres} {usuario.apellidos}'.strip(),
-        'rut': usuario.identificador_inst,
-        'email': usuario.email,
+        'id': persona.pk,
+        'nombre': persona.nombre,
+        'rut': persona.rut or '',
+        'telefono': persona.telefono,
     })
 
 
@@ -332,12 +300,6 @@ def _gestionar_organizacion_jjvv(request, organizacion_id=None):
         if not es_coordinador:
             organizacion.delegacion = delegacion_usuario
         organizacion.save()
-        for field_name in ('presidente_usuario', 'tesorero_usuario', 'secretario_usuario'):
-            usuario_directiva = getattr(organizacion, field_name)
-            if usuario_directiva:
-                if usuario_directiva.delegacion_id != organizacion.delegacion_id:
-                    usuario_directiva.delegacion = organizacion.delegacion
-                    usuario_directiva.save(update_fields=['delegacion'])
         messages.success(
             request,
             f'Organización «{organizacion.organizaciones}» '

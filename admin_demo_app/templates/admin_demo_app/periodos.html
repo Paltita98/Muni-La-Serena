@@ -22,6 +22,7 @@
                         {% if vista == 'tabla' %}Ver tablero{% else %}Ver tabla{% endif %}
                     </a>
                     <a href="{% url 'admin_periodo_nuevo_view' %}" class="rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800">Nuevo período</a>
+                    {% include 'main/_notification_bell.html' %}
                 </div>
             </header>
 

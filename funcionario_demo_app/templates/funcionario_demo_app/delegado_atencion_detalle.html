@@ -12,7 +12,10 @@
     <main class="min-h-screen max-w-6xl mx-auto px-4 py-8 md:px-8">
         <div class="flex items-center justify-between gap-4 mb-6">
             <div><p class="text-xs text-gray-500">Atención Social · {{ atencion.persona.referencia_anonima }}</p><h1 class="mt-1 text-2xl font-bold text-gray-900">Gestionar atención social</h1></div>
-            <a href="{% url 'delegado_atenciones_view' %}" class="text-sm font-semibold text-red-800 hover:text-red-700">Volver a atenciones</a>
+            <div class="flex items-center gap-3">
+                <a href="{% url 'delegado_atenciones_view' %}" class="text-sm font-semibold text-red-800 hover:text-red-700">Volver a atenciones</a>
+                {% include 'main/_notification_bell.html' %}
+            </div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
             <section class="bg-white border border-gray-200 rounded-lg shadow-sm p-5 md:p-6 lg:col-span-3">

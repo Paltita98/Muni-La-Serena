@@ -114,14 +114,14 @@ class OrganizacionJJVVForm(forms.ModelForm):
             'presidente_n',
             'tesorero_n',
             'secretario_n',
-            'presidente_usuario',
-            'tesorero_usuario',
-            'secretario_usuario',
+            'presidente_persona',
+            'tesorero_persona',
+            'secretario_persona',
         )
         labels = {
             'organizaciones': 'Nombre de la organización',
             'domicilio_legal': 'Domicilio legal',
-            'delegacion': 'Delegación asignada a la cuenta',
+            'delegacion': 'Delegación asignada a la organización',
             'territorio_deleg': 'Territorio o sector',
             'socios_activos': 'Socios activos',
             'fecha_constitucion': 'Fecha de constitución',
@@ -131,9 +131,9 @@ class OrganizacionJJVVForm(forms.ModelForm):
             'presidente_n': 'Presidente',
             'tesorero_n': 'Tesorero',
             'secretario_n': 'Secretario',
-            'presidente_usuario': 'Buscar presidente',
-            'tesorero_usuario': 'Buscar tesorero',
-            'secretario_usuario': 'Buscar secretario',
+            'presidente_persona': 'Buscar presidente',
+            'tesorero_persona': 'Buscar tesorero',
+            'secretario_persona': 'Buscar secretario',
         }
         widgets = {
             'organizaciones': forms.TextInput(attrs={'autocomplete': 'organization'}),
@@ -163,10 +163,13 @@ class OrganizacionJJVVForm(forms.ModelForm):
         if not allow_all_delegations:
             self.fields['delegacion'].initial = delegacion_usuario
         self.fields['delegacion'].disabled = not allow_all_delegations
-        for field_name in ('presidente_usuario', 'tesorero_usuario', 'secretario_usuario'):
-            self.fields[field_name].queryset = Usuario.objects.filter(estado='activo').order_by('apellidos', 'nombres')
+        for field_name in ('presidente_persona', 'tesorero_persona', 'secretario_persona'):
+            self.fields[field_name].queryset = PersonaUsuaria.objects.order_by('nombre')
             self.fields[field_name].required = False
             self.fields[field_name].widget = forms.HiddenInput()
+            persona = getattr(self.instance, field_name, None)
+            if persona:
+                self.fields[field_name].widget.attrs['data-person-name'] = persona.nombre
         for field in self.fields.values():
             field.widget.attrs['class'] = (
                 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm '
@@ -180,15 +183,16 @@ class OrganizacionJJVVForm(forms.ModelForm):
         if fecha_constitucion and fecha_inscripcion and fecha_inscripcion < fecha_constitucion:
             self.add_error('fecha_inscripcion_reg', 'La inscripción no puede ser anterior a la constitución.')
         for role_field, legacy_field in (
-            ('presidente_usuario', 'presidente_n'),
-            ('tesorero_usuario', 'tesorero_n'),
-            ('secretario_usuario', 'secretario_n'),
+            ('presidente_persona', 'presidente_n'),
+            ('tesorero_persona', 'tesorero_n'),
+            ('secretario_persona', 'secretario_n'),
         ):
-            usuario = cleaned_data.get(role_field)
-            if usuario:
-                nombre_completo = f'{usuario.nombres} {usuario.apellidos}'.strip()
-                cleaned_data[legacy_field] = nombre_completo
-                self.instance.__dict__[legacy_field] = nombre_completo
+            persona = cleaned_data.get(role_field)
+            if persona:
+                cleaned_data[legacy_field] = persona.nombre
+                self.instance.__dict__[legacy_field] = persona.nombre
+            elif self.instance._state.adding and cleaned_data.get(legacy_field):
+                self.add_error(role_field, 'Busca o agrega a esta persona para incluirla en el directorio.')
         return cleaned_data
 
 
@@ -268,7 +272,6 @@ class VerificacionEvidenciaForm(forms.Form):
 
 class ActividadForm(forms.ModelForm):
     evidencia = ImageEvidenceField(required=False, label="Adjuntar imagen de evidencia")
-    contacto_oroc_usuario_id = forms.IntegerField(required=False, widget=forms.HiddenInput())
 
     class Meta:
         model = Actividad
@@ -279,7 +282,7 @@ class ActividadForm(forms.ModelForm):
             "descripcion",
             "contacto_nombre",
             "contacto_telefono",
-            "contacto_oroc_usuario_id",
+            "contacto_persona",
             "origen_tipo",
             "organizacion",
         )
@@ -297,6 +300,7 @@ class ActividadForm(forms.ModelForm):
             "fecha_actividad": forms.DateInput(attrs={"type": "date"}),
             "accion": forms.TextInput(),
             "descripcion": forms.Textarea(attrs={"rows": 3}),
+            "contacto_persona": forms.HiddenInput(),
             "origen_tipo": forms.RadioSelect(),
         }
 
@@ -305,20 +309,14 @@ class ActividadForm(forms.ModelForm):
         self.funcionario = funcionario
         if not self.is_bound:
             self.initial['origen_tipo'] = None
-        usuario_id = self.data.get('contacto_oroc_usuario_id') if self.is_bound else None
-        usuario_directiva = None
-        if usuario_id:
-            usuario_directiva = Usuario.objects.filter(pk=usuario_id).filter(
-                Q(organizaciones_presididas__isnull=False)
-                | Q(organizaciones_tesoreria__isnull=False)
-                | Q(organizaciones_secretaria__isnull=False)
-            ).first()
+        persona_id = self.data.get('contacto_persona') if self.is_bound else None
+        persona_directiva = PersonaUsuaria.objects.filter(pk=persona_id).first() if persona_id else None
         organizaciones = OrganizacionJJVV.objects.none()
-        if usuario_directiva:
+        if persona_directiva:
             organizaciones = OrganizacionJJVV.objects.filter(
-                Q(presidente_usuario=usuario_directiva)
-                | Q(tesorero_usuario=usuario_directiva)
-                | Q(secretario_usuario=usuario_directiva)
+                Q(presidente_persona=persona_directiva)
+                | Q(tesorero_persona=persona_directiva)
+                | Q(secretario_persona=persona_directiva)
             ).distinct().order_by('organizaciones')
         self.fields['organizacion'].queryset = organizaciones
         self.fields['organizacion'].required = False
@@ -333,27 +331,27 @@ class ActividadForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        contacto_oroc_usuario_id = cleaned_data.get('contacto_oroc_usuario_id')
+        persona = cleaned_data.get('contacto_persona')
         origen_tipo = cleaned_data.get('origen_tipo')
         organizacion = cleaned_data.get('organizacion')
-        if contacto_oroc_usuario_id:
-            usuario_directiva = Usuario.objects.filter(pk=contacto_oroc_usuario_id).filter(
-                Q(organizaciones_presididas__isnull=False)
-                | Q(organizaciones_tesoreria__isnull=False)
-                | Q(organizaciones_secretaria__isnull=False)
-            ).first()
-            if usuario_directiva is None:
-                self.add_error('contacto_oroc_usuario_id', 'La persona seleccionada no pertenece a una directiva OROC.')
-            elif origen_tipo not in {'personal', 'organizacion'}:
+        if persona:
+            cleaned_data['contacto_nombre'] = persona.nombre
+            if not cleaned_data.get('contacto_telefono'):
+                cleaned_data['contacto_telefono'] = persona.telefono
+            organizaciones_persona = OrganizacionJJVV.objects.filter(
+                Q(presidente_persona=persona)
+                | Q(tesorero_persona=persona)
+                | Q(secretario_persona=persona)
+            )
+        else:
+            organizaciones_persona = OrganizacionJJVV.objects.none()
+        if organizaciones_persona.exists():
+            if origen_tipo not in {'personal', 'organizacion'}:
                 self.add_error('origen_tipo', 'Indica si la actividad es personal o por una organización.')
             elif origen_tipo == 'organizacion':
                 if organizacion is None:
                     self.add_error('organizacion', 'Selecciona la organización relacionada con esta actividad.')
-                elif not OrganizacionJJVV.objects.filter(pk=organizacion.pk).filter(
-                    Q(presidente_usuario=usuario_directiva)
-                    | Q(tesorero_usuario=usuario_directiva)
-                    | Q(secretario_usuario=usuario_directiva)
-                ).exists():
+                elif not organizaciones_persona.filter(pk=organizacion.pk).exists():
                     self.add_error('organizacion', 'La organización no está vinculada a la persona seleccionada.')
             else:
                 cleaned_data['organizacion'] = None
@@ -408,6 +406,16 @@ class CompromisoForm(PersonaSolicitanteFields, forms.ModelForm):
 
     def clean(self):
         return super().clean()
+
+    def save(self, commit=True):
+        compromiso = super().save(commit=False)
+        persona = self.obtener_persona()
+        compromiso.persona = persona
+        compromiso.solicitante = persona.nombre or persona.referencia_anonima
+        if commit:
+            compromiso.save()
+            self.save_m2m()
+        return compromiso
 
 
 class DelegadoCompromisoForm(forms.ModelForm):
@@ -467,17 +475,6 @@ class CompromisoEstadoForm(forms.Form):
                 "class",
                 "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
             )
-
-    def save(self, commit=True):
-        compromiso = super().save(commit=False)
-        persona = self.obtener_persona()
-        compromiso.persona = persona
-        compromiso.solicitante = persona.nombre or persona.referencia_anonima
-        if commit:
-            compromiso.save()
-            self.save_m2m()
-        return compromiso
-
 
 class SubatencionSelect(forms.Select):
     def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):

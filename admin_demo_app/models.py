@@ -163,6 +163,10 @@ class Actividad(models.Model):
     accion = models.CharField(max_length=255)
     contacto_nombre = models.CharField(max_length=150, blank=True, null=True)
     contacto_telefono = models.CharField(max_length=20, blank=True, null=True)
+    contacto_persona = models.ForeignKey(
+        'PersonaUsuaria', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='actividades',
+    )
     ORIGEN_CHOICES = [('personal', 'Personal'), ('organizacion', 'Por organización')]
     origen_tipo = models.CharField(max_length=15, choices=ORIGEN_CHOICES, default='personal')
     organizacion = models.ForeignKey(
@@ -590,6 +594,18 @@ class OrganizacionJJVV(models.Model):
     presidente_n = models.CharField(max_length=100, null=True, blank=True)
     tesorero_n = models.CharField(max_length=100, null=True, blank=True)
     secretario_n = models.CharField(max_length=100, null=True, blank=True)
+    presidente_persona = models.ForeignKey(
+        'PersonaUsuaria', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='organizaciones_presididas_como_persona',
+    )
+    tesorero_persona = models.ForeignKey(
+        'PersonaUsuaria', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='organizaciones_tesoreria_como_persona',
+    )
+    secretario_persona = models.ForeignKey(
+        'PersonaUsuaria', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='organizaciones_secretaria_como_persona',
+    )
     presidente_usuario = models.ForeignKey(
         'Usuario', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='organizaciones_presididas',

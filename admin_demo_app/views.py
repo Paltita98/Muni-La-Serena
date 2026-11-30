@@ -19,7 +19,7 @@ from main.notifications import (
     notificar_usuarios_delegacion,
     notificar_usuarios_rol,
 )
-from .forms import CatalogoTipoForm, DelegacionForm, ItemMedicionForm, MetaForm, PeriodoForm, RolForm, UsuarioForm
+from .forms import CatalogoTipoForm, DelegacionForm, ItemMedicionForm, MetaForm, PeriodoForm, PersonaUsuariaForm, RolForm, UsuarioForm
 from .models import Actividad, AjusteIncentivo, AtencionSocial, Auditoria, CatalogoTipo, Compromiso, Delegacion, Evidencia, Indicador, ItemMedicion, Meta, Periodo, PersonaUsuaria, Rol, Usuario, Alerta
 
 
@@ -329,25 +329,117 @@ def admin_usuarios_view(request):
 
 
 def admin_solicitantes_view(request):
-    denied = _admin_access(request)
-    if denied:
-        return denied
-    solicitantes = PersonaUsuaria.objects.annotate(
+    if request.session.get('user_role') not in {'ADMIN', 'COORDINADOR'}:
+        return redirect('main:login_view')
+    personas = PersonaUsuaria.objects.filter(
+        Q(atenciones__isnull=False)
+        | Q(compromisos__isnull=False)
+        | Q(actividades__isnull=False)
+        | Q(organizaciones_presididas_como_persona__isnull=False)
+        | Q(organizaciones_tesoreria_como_persona__isnull=False)
+        | Q(organizaciones_secretaria_como_persona__isnull=False)
+    ).distinct().annotate(
         atenciones_count=Count('atenciones', distinct=True),
         compromisos_count=Count('compromisos', distinct=True),
+        actividades_count=Count('actividades', distinct=True),
+    ).prefetch_related(
+        'organizaciones_presididas_como_persona',
+        'organizaciones_tesoreria_como_persona',
+        'organizaciones_secretaria_como_persona',
     ).order_by('nombre', 'referencia_anonima')
-    rows = [_listing_row(
-        [persona.referencia_anonima, persona.rut or '-', persona.nombre or 'Sin datos personales',
-         persona.telefono or '-', str(persona.atenciones_count), str(persona.compromisos_count),
-         persona.fecha_registro.strftime('%d/%m/%Y')],
-        f'{persona.referencia_anonima} {persona.rut or ""} {persona.nombre} {persona.telefono}',
-    ) for persona in solicitantes]
-    return _render_admin_listing(request, 'Solicitantes', 'solicitantes', [{
-        'titulo': 'Personas solicitantes registradas',
-        'columnas': ['Código', 'RUT', 'Nombre', 'Teléfono', 'Atenciones', 'Compromisos', 'Fecha de registro'],
+    rows = []
+    for persona in personas:
+        descripciones = []
+        for related_name, cargo in (
+            ('organizaciones_presididas_como_persona', 'Presidente'),
+            ('organizaciones_tesoreria_como_persona', 'Tesorero'),
+            ('organizaciones_secretaria_como_persona', 'Secretario'),
+        ):
+            descripciones.extend(
+                f'{cargo} de {organizacion.organizaciones}'
+                for organizacion in getattr(persona, related_name).all()
+            )
+        if persona.actividades_count:
+            descripciones.append(f'{persona.actividades_count} actividad(es)')
+        if persona.atenciones_count:
+            descripciones.append(f'{persona.atenciones_count} atención(es) social(es)')
+        if persona.compromisos_count:
+            descripciones.append(f'{persona.compromisos_count} compromiso(s)')
+        descripcion = ' · '.join(dict.fromkeys(descripciones))
+        rows.append(_listing_row(
+            [persona.nombre or 'Sin nombre', persona.fecha_registro.strftime('%d/%m/%Y'), descripcion],
+            f'{persona.nombre} {persona.rut or ""} {descripcion}',
+            edit_url=reverse('admin_persona_detail_view', args=[persona.pk]),
+        ))
+    return _render_admin_listing(request, 'Personas atendidas', 'personas', [{
+        'titulo': 'Personas registradas en la atención municipal',
+        'columnas': ['Nombre', 'Fecha de ingreso al sistema', 'Descripción'],
         'filas': rows,
-        'solo_lectura': True,
+        'editar': True,
+        'editar_texto': 'Gestionar persona',
     }])
+
+
+def admin_persona_detail_view(request, persona_id):
+    if request.session.get('user_role') not in {'ADMIN', 'COORDINADOR'}:
+        return redirect('main:login_view')
+    persona = get_object_or_404(PersonaUsuaria, pk=persona_id)
+    form = PersonaUsuariaForm(request.POST or None, instance=persona)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Los datos de la persona fueron actualizados.')
+        return redirect('admin_persona_detail_view', persona_id=persona.pk)
+
+    historial = []
+    for actividad in persona.actividades.select_related('organizacion').all():
+        historial.append({
+            'fecha': actividad.fecha_actividad,
+            'tipo': 'Actividad',
+            'descripcion': f'{actividad.accion}: {actividad.descripcion}',
+            'detalle': f'Código {actividad.codigo_evidencia}'
+            + (f' · {actividad.organizacion.organizaciones}' if actividad.organizacion else ''),
+        })
+    for atencion in persona.atenciones.select_related('catalogo_tipo', 'catalogo_subtipo').all():
+        historial.append({
+            'fecha': atencion.fecha,
+            'tipo': 'Atención social',
+            'descripcion': atencion.descripcion or atencion.catalogo_tipo.nombre,
+            'detalle': f'Gestión {atencion.orden_gestion} · {atencion.resultado or "Sin resultado registrado"}',
+        })
+    for compromiso in persona.compromisos.prefetch_related('historial_estados').all():
+        historial.append({
+            'fecha': compromiso.fecha_registro.date(),
+            'tipo': 'Compromiso',
+            'descripcion': compromiso.observacion or 'Sin descripción registrada',
+            'detalle': f'{compromiso.get_estado_display()} · Fecha comprometida {compromiso.fecha_comprometida:%d/%m/%Y}',
+        })
+        for cambio in compromiso.historial_estados.all():
+            estado_anterior = cambio.get_estado_anterior_display() if cambio.estado_anterior else 'Creado'
+            historial.append({
+                'fecha': cambio.fecha.date(),
+                'tipo': 'Seguimiento de compromiso',
+                'descripcion': cambio.observacion or f'{estado_anterior} → {cambio.get_estado_nuevo_display()}',
+                'detalle': f'{estado_anterior} → {cambio.get_estado_nuevo_display()}',
+            })
+    for related_name, cargo in (
+        ('organizaciones_presididas_como_persona', 'Presidente'),
+        ('organizaciones_tesoreria_como_persona', 'Tesorero'),
+        ('organizaciones_secretaria_como_persona', 'Secretario'),
+    ):
+        organizaciones = getattr(persona, related_name).all()
+        for organizacion in organizaciones:
+            historial.append({
+                'fecha': persona.fecha_registro.date(),
+                'tipo': 'Directiva OROC',
+                'descripcion': f'{cargo} de {organizacion.organizaciones}',
+                'detalle': organizacion.territorio_deleg or 'Organización comunitaria',
+            })
+    historial.sort(key=lambda item: item['fecha'], reverse=True)
+    return render(request, 'admin_demo_app/persona_detalle.html', {
+        'persona': persona,
+        'form': form,
+        'historial': historial,
+    })
 
 
 def admin_delegaciones_view(request):

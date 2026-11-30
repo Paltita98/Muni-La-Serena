@@ -4,7 +4,37 @@ from datetime import date, timedelta
 from django import forms
 
 from .validators import validate_chilean_rut
-from .models import Cargo, CatalogoTipo, Delegacion, ItemMedicion, Meta, Periodo, Rol, Usuario
+from .models import Cargo, CatalogoTipo, Delegacion, ItemMedicion, Meta, Periodo, PersonaUsuaria, Rol, Usuario
+
+
+class PersonaUsuariaForm(forms.ModelForm):
+    class Meta:
+        model = PersonaUsuaria
+        fields = ('nombre', 'rut', 'telefono')
+        labels = {
+            'nombre': 'Nombre completo',
+            'rut': 'RUT',
+            'telefono': 'Teléfono',
+        }
+        widgets = {
+            'nombre': forms.TextInput(attrs={'autocomplete': 'name'}),
+            'rut': forms.TextInput(attrs={'autocomplete': 'off'}),
+            'telefono': forms.TextInput(attrs={'autocomplete': 'tel'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = (
+                'w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm '
+                'focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-100'
+            )
+
+    def clean_rut(self):
+        rut = (self.cleaned_data.get('rut') or '').strip().replace('.', '').upper()
+        if rut and PersonaUsuaria.objects.exclude(pk=self.instance.pk).filter(rut__iexact=rut).exists():
+            raise forms.ValidationError('Ya existe una persona registrada con este RUT.')
+        return rut or None
 
 
 class MetaItemSelect(forms.Select):

@@ -14,7 +14,10 @@
         <main class="min-w-0 flex-1 overflow-y-auto bg-gray-50">
             <header class="sticky top-0 z-10 flex min-h-16 items-center justify-between gap-4 border-b border-red-100 bg-white px-5 py-3 md:px-8">
                 <div><p class="text-xs text-gray-500">Períodos de medición</p><h1 class="text-lg font-bold text-gray-900">Resumen del período {{ periodo.pk }}</h1></div>
-                <a href="{% url 'admin_periodos_view' %}" class="rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Volver a períodos</a>
+                <div class="ml-auto flex items-center gap-3">
+                    <a href="{% url 'admin_periodos_view' %}" class="rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Volver a períodos</a>
+                    {% include 'main/_notification_bell.html' %}
+                </div>
             </header>
             <div class="space-y-6 p-5 md:p-8">
                 <section class="rounded-lg border {% if periodo.estado == 'abierto' %}border-green-300 bg-green-50{% else %}border-gray-200 bg-white{% endif %} p-5">

@@ -22,10 +22,17 @@ def current_user(request):
             user_name = f'{user.nombres} {user.apellidos}'.strip()
             user_rut = user.identificador_inst
 
+    name_parts = user_name.split()
+    if len(name_parts) > 1:
+        initials = f'{name_parts[0][0]}{name_parts[-1][0]}'
+    else:
+        initials = name_parts[0][0] if name_parts else ''
+
     return {
         'current_user': {
             'name': user_name,
             'rut': user_rut,
+            'initials': initials.upper(),
         },
     }
 

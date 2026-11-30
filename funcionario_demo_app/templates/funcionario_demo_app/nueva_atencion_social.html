@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
 </head>
 <body class="bg-gray-50 text-gray-800 font-sans p-8 page-shell">
+    <div class="mx-auto mb-5 flex max-w-4xl justify-end">{% include 'main/_notification_bell.html' %}</div>
     <div class="form-card">
         <form method="post" class="form-body space-y-5">
             {% csrf_token %}

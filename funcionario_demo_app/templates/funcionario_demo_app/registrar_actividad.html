@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
 </head>
 <body class="bg-gray-50 text-gray-800 font-sans p-8 page-shell">
+    <div class="mx-auto mb-5 flex max-w-4xl justify-end">{% include 'main/_notification_bell.html' %}</div>
     <div class="form-card">
         <form method="post" enctype="multipart/form-data" class="form-body space-y-5">
             {% csrf_token %}
@@ -17,7 +18,7 @@
                 {% if field.is_hidden %}
                     {{ field }}
                 {% elif field.name == 'origen_tipo' %}
-                    <fieldset id="activity-origin-options" {% if not form.contacto_oroc_usuario_id.value %}hidden{% endif %} class="rounded-lg border border-red-100 bg-red-50 p-4">
+                    <fieldset id="activity-origin-options" {% if not form.contacto_persona.value %}hidden{% endif %} class="rounded-lg border border-red-100 bg-red-50 p-4">
                         <legend class="text-sm font-semibold text-gray-800">¿La actividad viene a título personal o por la organización?</legend>
                         {{ field }}
                         {% for error in field.errors %}<p class="mt-1 text-xs text-red-700">{{ error }}</p>{% endfor %}
@@ -49,7 +50,7 @@
             const nameInput = document.getElementById('id_contacto_nombre');
             const phoneInput = document.getElementById('id_contacto_telefono');
             const results = document.getElementById('activity-contact-results');
-            const orocUserInput = document.getElementById('id_contacto_oroc_usuario_id');
+            const personInput = document.getElementById('id_contacto_persona');
             const originOptions = document.getElementById('activity-origin-options');
             const organizationField = document.getElementById('activity-organization-field');
             const organizationSelect = document.getElementById('id_organizacion');
@@ -57,7 +58,7 @@
             if (!nameInput || !results) return;
             let timer;
             const resetOrocSelection = () => {
-                if (orocUserInput) orocUserInput.value = '';
+                if (personInput) personInput.value = '';
                 if (originOptions) originOptions.hidden = true;
                 if (organizationField) organizationField.hidden = true;
                 if (organizationSelect) {
@@ -96,8 +97,8 @@
                                 nameInput.value = person.nombre;
                                 if (phoneInput) phoneInput.value = person.telefono || '';
                                 resetOrocSelection();
-                                if (person.oroc_usuario_id && organizationNames.length) {
-                                    orocUserInput.value = person.oroc_usuario_id;
+                                if (personInput) personInput.value = person.id;
+                                if (person.es_directiva && organizationNames.length) {
                                     originOptions.hidden = false;
                                     originInputs.forEach((input) => { input.required = true; });
                                     person.organizaciones.forEach((organization) => {

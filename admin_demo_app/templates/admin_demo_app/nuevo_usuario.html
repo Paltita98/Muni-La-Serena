@@ -8,7 +8,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans p-8 page-shell flex items-center justify-center min-h-screen">
+<body class="bg-gray-50 text-gray-800 font-sans p-8 page-shell flex flex-col items-center justify-center min-h-screen">
+    <div class="mb-4 flex w-full max-w-2xl justify-end">{% include 'main/_notification_bell.html' %}</div>
     <div class="max-w-2xl w-full bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div class="bg-slate-900 px-6 py-4 flex items-center justify-between">
             <h1 class="text-lg font-bold text-white">

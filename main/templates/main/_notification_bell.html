@@ -49,11 +49,19 @@
     {% if current_user %}
         <div class="flex min-w-0 items-center border-l border-gray-200 pl-3">
             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 font-bold text-red-700" aria-hidden="true">
-                {{ current_user.name|slice:":1"|upper }}{{ current_user.name|slice:"1:2"|upper }}
+                {{ current_user.initials }}
             </div>
             <div class="ml-2 min-w-0">
                 <p class="max-w-44 truncate text-sm font-semibold text-gray-900">{{ current_user.name }}</p>
-                <p class="text-xs text-gray-500">RUT {{ current_user.rut }}</p>
+                <p class="text-xs text-gray-500">
+                    {% if request.session.user_role == 'ADMIN' %}Administrador
+                    {% elif request.session.user_role == 'FUNCIONARIO' %}Funcionario
+                    {% elif request.session.user_role == 'DELEGADO' %}Delegado
+                    {% elif request.session.user_role == 'VERIFICADOR' %}Verificador
+                    {% elif request.session.user_role == 'COORDINADOR' %}Coordinador
+                    {% elif request.session.user_role == 'ORGANIZACIONES_COMUNITARIAS' %}Organizaciones comunitarias
+                    {% else %}{{ current_user.rut }}{% endif %}
+                </p>
             </div>
         </div>
     {% endif %}

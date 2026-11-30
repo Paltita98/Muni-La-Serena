@@ -608,81 +608,26 @@ def buscar_personas_view(request):
     query = request.GET.get('q', '').strip()
     if len(query) < 2:
         return JsonResponse({'results': []})
-    usuarios_directiva = list(Usuario.objects.filter(
-        Q(organizaciones_presididas__isnull=False)
-        | Q(organizaciones_tesoreria__isnull=False)
-        | Q(organizaciones_secretaria__isnull=False)
-    ).filter(
-        Q(nombres__icontains=query)
-        | Q(apellidos__icontains=query)
-        | Q(identificador_inst__icontains=query)
-    ).distinct()[:20])
-    for usuario in usuarios_directiva:
-        rut = usuario.identificador_inst if len(usuario.identificador_inst) <= 12 else None
-        nombre = f'{usuario.nombres} {usuario.apellidos}'.strip()
-        ya_registrada = (
-            PersonaUsuaria.objects.filter(rut=rut).exists()
-            if rut
-            else PersonaUsuaria.objects.filter(nombre__iexact=nombre, rut__isnull=True).exists()
-        )
-        if ya_registrada:
-            continue
-        PersonaUsuaria.crear_con_referencia_incremental(
-            rut=rut,
-            nombre=nombre,
-        )
-    personas = list(PersonaUsuaria.objects.filter(
+    personas = PersonaUsuaria.objects.filter(
         Q(nombre__icontains=query)
         | Q(rut__icontains=query)
         | Q(referencia_anonima__icontains=query)
-    ).order_by('nombre', 'rut')[:10])
-    personas_ids = {persona.pk for persona in personas}
-    for usuario in usuarios_directiva:
-        rut = usuario.identificador_inst if len(usuario.identificador_inst) <= 12 else None
-        persona_directiva = (
-            PersonaUsuaria.objects.filter(rut=rut).first()
-            if rut
-            else PersonaUsuaria.objects.filter(
-                nombre__iexact=f'{usuario.nombres} {usuario.apellidos}'.strip(),
-                rut__isnull=True,
-            ).first()
-        )
-        if persona_directiva and persona_directiva.pk not in personas_ids:
-            personas.append(persona_directiva)
-            personas_ids.add(persona_directiva.pk)
-    directiva_por_rut = {
-        usuario.identificador_inst: usuario
-        for usuario in usuarios_directiva
-        if len(usuario.identificador_inst) <= 12
-    }
-    directiva_por_nombre = {}
-    for usuario in usuarios_directiva:
-        directiva_por_nombre.setdefault(
-            f'{usuario.nombres} {usuario.apellidos}'.strip().casefold(),
-            [],
-        ).append(usuario)
+    ).order_by('nombre', 'rut')[:10]
 
     resultados = []
     for persona in personas:
-        usuario_directiva = directiva_por_rut.get(persona.rut or '')
-        if usuario_directiva is None and not persona.rut:
-            usuarios_mismo_nombre = directiva_por_nombre.get(persona.nombre.casefold(), [])
-            if len(usuarios_mismo_nombre) == 1:
-                usuario_directiva = usuarios_mismo_nombre[0]
-        organizaciones = []
-        if usuario_directiva:
-            organizaciones = list(OrganizacionJJVV.objects.filter(
-                Q(presidente_usuario=usuario_directiva)
-                | Q(tesorero_usuario=usuario_directiva)
-                | Q(secretario_usuario=usuario_directiva)
-            ).distinct().values('pk', 'organizaciones'))
+        organizaciones = list(OrganizacionJJVV.objects.filter(
+            Q(presidente_persona=persona)
+            | Q(tesorero_persona=persona)
+            | Q(secretario_persona=persona)
+        ).distinct().values('pk', 'organizaciones'))
         resultados.append({
             'id': persona.pk,
             'nombre': persona.nombre or 'Persona sin nombre',
             'rut': persona.rut or '',
             'telefono': persona.telefono or '',
             'referencia': persona.referencia_anonima,
-            'oroc_usuario_id': usuario_directiva.pk if usuario_directiva else None,
+            'es_directiva': bool(organizaciones),
             'organizaciones': [
                 {'id': organizacion['pk'], 'nombre': organizacion['organizaciones']}
                 for organizacion in organizaciones
@@ -1000,6 +945,16 @@ def registrar_actividad_view(request):
         if form.is_valid() and funcionario and _periodo_actual():
             with transaction.atomic():
                 actividad = form.save(commit=False)
+                if not actividad.contacto_persona and actividad.contacto_nombre:
+                    actividad.contacto_persona = PersonaUsuaria.objects.filter(
+                        nombre__iexact=actividad.contacto_nombre.strip(),
+                        telefono=actividad.contacto_telefono or '',
+                    ).first()
+                    if not actividad.contacto_persona:
+                        actividad.contacto_persona = PersonaUsuaria.crear_con_referencia_incremental(
+                            nombre=actividad.contacto_nombre.strip(),
+                            telefono=actividad.contacto_telefono or '',
+                        )
                 actividad.funcionario = funcionario
                 actividad.periodo = _periodo_actual()
                 actividad.codigo_evidencia = _generar_codigo()

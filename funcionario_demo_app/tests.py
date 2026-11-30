@@ -1113,36 +1113,29 @@ class OrganizacionesJJVVCrudTests(TestCase):
         self.client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
         return delegacion
 
-    def test_directiva_user_receives_creators_delegation_only(self):
-        delegacion = self.iniciar_sesion_organizaciones()
-        otra_delegacion = Delegacion.objects.create(nombre='Otra delegación')
-
+    def test_directiva_person_is_created_without_creating_user(self):
+        self.iniciar_sesion_organizaciones()
         response = self.client.post(reverse('main:crear_usuario_directiva_view'), {
-            'identificador_inst': 'OROC-002',
-            'nombres': 'María',
-            'apellidos': 'Soto',
-            'email': 'maria.soto@muni.test',
-            'delegacion_id': otra_delegacion.pk,
+            'rut': 'OROC-002',
+            'nombre': 'María Soto',
+            'telefono': '+56912345678',
         })
 
         self.assertEqual(response.status_code, 200)
-        usuario = Usuario.objects.get(identificador_inst='OROC-002')
-        self.assertEqual(usuario.delegacion, delegacion)
-        self.assertIsNone(usuario.cargo)
-        self.assertFalse(usuario.roles.exists())
+        self.assertFalse(Usuario.objects.filter(identificador_inst='OROC-002').exists())
         persona = PersonaUsuaria.objects.get(rut='OROC-002')
         self.assertEqual(persona.nombre, 'María Soto')
+        self.assertEqual(persona.telefono, '+56912345678')
 
     def test_activity_form_saves_selected_organization_for_oroc_contact(self):
         delegacion = Delegacion.objects.create(nombre='Delegación actividad OROC')
-        directiva = Usuario.objects.create(
-            identificador_inst='OROC-ORG-1', nombres='María', apellidos='Soto',
-            email='maria.org@muni.test', password_hash='hash', delegacion=delegacion,
+        directiva = PersonaUsuaria.objects.create(
+            referencia_anonima='CASO-ORG-1', rut='OROC-ORG-1', nombre='María Soto',
         )
         organizacion = OrganizacionJJVV.objects.create(
             organizaciones='Junta de Vecinos El Faro',
             delegacion=delegacion,
-            presidente_usuario=directiva,
+            presidente_persona=directiva,
         )
         cargo = Cargo.objects.create(nombre='Gestor actividad OROC')
         funcionario = Usuario.objects.create(
@@ -1157,7 +1150,7 @@ class OrganizacionesJJVVCrudTests(TestCase):
             'accion': 'Reunión',
             'descripcion': 'Reunión de la organización',
             'contacto_nombre': 'María Soto',
-            'contacto_oroc_usuario_id': directiva.pk,
+            'contacto_persona': directiva.pk,
             'origen_tipo': 'organizacion',
             'organizacion': organizacion.pk,
         }, funcionario=funcionario)
@@ -1169,13 +1162,12 @@ class OrganizacionesJJVVCrudTests(TestCase):
 
     def test_activity_form_rejects_unlinked_organization(self):
         delegacion = Delegacion.objects.create(nombre='Delegación actividad validación')
-        directiva = Usuario.objects.create(
-            identificador_inst='OROC-ORG-2', nombres='Ana', apellidos='Díaz',
-            email='ana.org@muni.test', password_hash='hash', delegacion=delegacion,
+        directiva = PersonaUsuaria.objects.create(
+            referencia_anonima='CASO-ORG-2', rut='OROC-ORG-2', nombre='Ana Díaz',
         )
         OrganizacionJJVV.objects.create(
             organizaciones='Organización vinculada', delegacion=delegacion,
-            presidente_usuario=directiva,
+            presidente_persona=directiva,
         )
         organizacion_ajena = OrganizacionJJVV.objects.create(
             organizaciones='Organización ajena', delegacion=delegacion,
@@ -1193,7 +1185,7 @@ class OrganizacionesJJVVCrudTests(TestCase):
             'accion': 'Reunión',
             'descripcion': 'Actividad de prueba',
             'contacto_nombre': 'Ana Díaz',
-            'contacto_oroc_usuario_id': directiva.pk,
+            'contacto_persona': directiva.pk,
             'origen_tipo': 'organizacion',
             'organizacion': organizacion_ajena.pk,
         }, funcionario=funcionario)
@@ -1207,17 +1199,12 @@ class OrganizacionesJJVVCrudTests(TestCase):
             identificador_inst='FUNC-BUSQ-1', nombres='Pedro', apellidos='Rojas',
             email='pedro.busq@muni.test', password_hash='hash', delegacion=delegacion,
         )
-        directiva = Usuario.objects.create(
-            identificador_inst='OROC-BUSQ-1', nombres='María', apellidos='Soto',
-            email='maria.busq@muni.test', password_hash='hash', delegacion=delegacion,
+        directiva = PersonaUsuaria.objects.create(
+            referencia_anonima='CASO-OROC-1', rut='OROC-BUSQ-1', nombre='María Soto',
         )
         OrganizacionJJVV.objects.create(
             organizaciones='Junta de Vecinos El Faro', delegacion=delegacion,
-            presidente_usuario=directiva,
-        )
-        PersonaUsuaria.objects.create(
-            referencia_anonima='CASO-OROC-1', rut=directiva.identificador_inst,
-            nombre='María Soto',
+            presidente_persona=directiva,
         )
         session = self.client.session
         session['user_role'] = 'FUNCIONARIO'
@@ -1228,7 +1215,8 @@ class OrganizacionesJJVVCrudTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         result = response.json()['results'][0]
-        self.assertEqual(result['oroc_usuario_id'], directiva.pk)
+        self.assertEqual(result['id'], directiva.pk)
+        self.assertTrue(result['es_directiva'])
         self.assertEqual(result['organizaciones'][0]['nombre'], 'Junta de Vecinos El Faro')
 
     def test_create_search_update_and_delete_organization(self):
@@ -1238,6 +1226,9 @@ class OrganizacionesJJVVCrudTests(TestCase):
         self.assertContains(form_response, 'name="territorio_deleg"')
         self.assertContains(form_response, 'Delegación OROC Centro')
         self.assertContains(form_response, 'Territorio o sector')
+        presidente = PersonaUsuaria.objects.create(referencia_anonima='CASO-OROC-P', nombre='María Soto')
+        tesorero = PersonaUsuaria.objects.create(referencia_anonima='CASO-OROC-T', nombre='Luis Pérez')
+        secretario = PersonaUsuaria.objects.create(referencia_anonima='CASO-OROC-S', nombre='Ana Díaz')
         datos = {
             'organizaciones': 'Junta de Vecinos El Faro',
             'domicilio_legal': 'Av. del Mar 100',
@@ -1248,9 +1239,9 @@ class OrganizacionesJJVVCrudTests(TestCase):
             'n_reg_pj': 'PJ-104',
             'fecha_inscripcion_reg': '2020-05-20',
             'reg_dir_n': 'DIR-31',
-            'presidente_n': 'María Soto',
-            'tesorero_n': 'Luis Pérez',
-            'secretario_n': 'Ana Díaz',
+            'presidente_persona': presidente.pk,
+            'tesorero_persona': tesorero.pk,
+            'secretario_persona': secretario.pk,
         }
 
         response = self.client.post(reverse('main:nueva_organizacion_jjvv_view'), datos)
@@ -1259,6 +1250,9 @@ class OrganizacionesJJVVCrudTests(TestCase):
         self.assertEqual(organizacion.presidente_n, 'María Soto')
         self.assertEqual(organizacion.tesorero_n, 'Luis Pérez')
         self.assertEqual(organizacion.secretario_n, 'Ana Díaz')
+        self.assertEqual(organizacion.presidente_persona, presidente)
+        self.assertEqual(organizacion.tesorero_persona, tesorero)
+        self.assertEqual(organizacion.secretario_persona, secretario)
         self.assertEqual(organizacion.delegacion, delegacion_usuario)
         self.assertEqual(organizacion.territorio_deleg, 'Las Compañías')
         self.assertEqual(organizacion.fecha_constitucion, date(2020, 5, 10))

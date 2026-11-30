@@ -1,0 +1,76 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestionar persona - SGR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body class="page-shell bg-gray-50 text-gray-800">
+    <div class="flex h-screen overflow-hidden">
+        {% include 'admin_demo_app/_admin_sidebar.html' with seccion_activa='personas' %}
+        <main class="min-w-0 flex-1 flex flex-col overflow-y-auto">
+            <header class="sticky top-0 z-10 flex min-h-16 items-center justify-between gap-4 border-b border-red-100 bg-white px-5 py-3 md:px-8">
+                <div>
+                    <p class="text-xs text-gray-500">Personas atendidas / {{ persona.referencia_anonima }}</p>
+                    <h1 class="mt-1 text-lg font-bold text-gray-900">Gestionar persona</h1>
+                </div>
+                <div class="ml-auto flex items-center gap-3">
+                    <a href="{% url 'admin_solicitantes_view' %}" class="text-sm font-semibold text-red-800 hover:underline">Volver al listado</a>
+                    {% include 'main/_notification_bell.html' %}
+                </div>
+            </header>
+            <div class="mx-auto w-full max-w-screen-xl space-y-6 p-5 md:p-8">
+                {% if messages %}
+                    {% for message in messages %}<p class="rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">{{ message }}</p>{% endfor %}
+                {% endif %}
+                <section class="border-y border-gray-200 bg-white" aria-labelledby="person-data-heading">
+                    <div class="border-b border-gray-100 px-5 py-4">
+                        <h2 id="person-data-heading" class="font-bold text-gray-900">Datos de la persona</h2>
+                        <p class="mt-1 text-xs text-gray-500">Registrada el {{ persona.fecha_registro|date:'d/m/Y H:i' }}</p>
+                    </div>
+                    <form method="post" class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+                        {% csrf_token %}
+                        {% for field in form %}
+                            <div>
+                                <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-gray-700">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<p class="mt-1 text-xs text-red-700">{{ error }}</p>{% endfor %}
+                            </div>
+                        {% endfor %}
+                        {% if form.non_field_errors %}<div class="sm:col-span-2 text-sm text-red-700">{{ form.non_field_errors }}</div>{% endif %}
+                        <div class="flex justify-end sm:col-span-2">
+                            <button type="submit" class="rounded bg-red-800 px-4 py-2 text-sm font-semibold text-white hover:bg-red-900">Guardar cambios</button>
+                        </div>
+                    </form>
+                </section>
+                <section class="border-y border-gray-200 bg-white" aria-labelledby="person-history-heading">
+                    <div class="border-b border-gray-100 px-5 py-4">
+                        <h2 id="person-history-heading" class="font-bold text-gray-900">Historial de gestiones</h2>
+                        <p class="mt-1 text-xs text-gray-500">Actividades, atenciones sociales, compromisos y participación en organizaciones.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[680px] text-left text-sm">
+                            <thead><tr class="bg-gray-50 text-xs uppercase text-gray-500"><th class="px-5 py-3">Fecha</th><th class="px-5 py-3">Tipo</th><th class="px-5 py-3">Descripción</th><th class="px-5 py-3">Detalle</th></tr></thead>
+                            <tbody>
+                                {% for registro in historial %}
+                                    <tr class="border-t border-gray-100 align-top">
+                                        <td class="whitespace-nowrap px-5 py-4 text-gray-600">{{ registro.fecha|date:'d/m/Y' }}</td>
+                                        <td class="px-5 py-4 font-medium text-gray-800">{{ registro.tipo }}</td>
+                                        <td class="px-5 py-4 text-gray-800">{{ registro.descripcion }}</td>
+                                        <td class="px-5 py-4 text-gray-600">{{ registro.detalle }}</td>
+                                    </tr>
+                                {% empty %}
+                                    <tr><td colspan="4" class="px-5 py-10 text-center text-gray-500">Esta persona todavía no tiene gestiones relacionadas.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

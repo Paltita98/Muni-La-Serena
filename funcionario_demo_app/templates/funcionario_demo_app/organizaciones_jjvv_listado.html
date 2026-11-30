@@ -10,10 +10,13 @@
 </head>
 <body class="min-h-screen bg-gray-50 text-gray-800">
     <main class="mx-auto max-w-screen-2xl p-4 sm:p-7">
-        <section class="mb-5">
-            <p class="text-sm font-semibold text-red-800">Catastro municipal</p>
-            <h1 class="mt-1 text-2xl font-bold text-gray-900">Organizaciones comunitarias incorporadas</h1>
-        </section>
+        <div class="mb-5 flex items-center justify-between gap-4">
+            <section>
+                <p class="text-sm font-semibold text-red-800">Catastro municipal</p>
+                <h1 class="mt-1 text-2xl font-bold text-gray-900">Organizaciones comunitarias incorporadas</h1>
+            </section>
+            {% include 'main/_notification_bell.html' %}
+        </div>
 
         <section class="overflow-hidden rounded-lg border border-gray-200 bg-white">
             <form method="get" class="flex gap-2 border-b border-gray-100 p-4">

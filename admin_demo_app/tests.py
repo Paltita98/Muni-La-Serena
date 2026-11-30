@@ -179,7 +179,7 @@ class AdminSolicitantesTests(SimpleTestCase):
         self.assertEqual(response, 'login')
         redirect.assert_called_once_with('main:login_view')
 
-    def test_solicitantes_list_reads_person_table_and_shows_contacts(self):
+    def test_people_list_includes_linked_records_and_shows_description(self):
         persona = SimpleNamespace(
             pk=12,
             referencia_anonima='CASO-012',
@@ -188,10 +188,14 @@ class AdminSolicitantesTests(SimpleTestCase):
             telefono='+56912345678',
             atenciones_count=2,
             compromisos_count=1,
+            actividades_count=3,
             fecha_registro=datetime(2026, 11, 2),
+            organizaciones_presididas_como_persona=SimpleNamespace(all=lambda: []),
+            organizaciones_tesoreria_como_persona=SimpleNamespace(all=lambda: []),
+            organizaciones_secretaria_como_persona=SimpleNamespace(all=lambda: []),
         )
         manager = Mock()
-        manager.annotate.return_value.order_by.return_value = [persona]
+        manager.filter.return_value.distinct.return_value.annotate.return_value.prefetch_related.return_value.order_by.return_value = [persona]
         request = RequestFactory().get('/administrador/solicitantes/')
         request.session = {'user_role': 'ADMIN'}
 
@@ -202,12 +206,27 @@ class AdminSolicitantesTests(SimpleTestCase):
             response = admin_solicitantes_view(request)
 
         self.assertEqual(response, 'rendered')
-        manager.annotate.assert_called_once()
         section = render.call_args.args[2]['secciones'][0]
-        self.assertEqual(section['titulo'], 'Personas solicitantes registradas')
-        self.assertEqual(section['filas'][0]['cells'][:6], [
-            'CASO-012', '19864005-0', 'Ana Pérez', '+56912345678', '2', '1',
+        self.assertEqual(section['titulo'], 'Personas registradas en la atención municipal')
+        self.assertEqual(section['filas'][0]['cells'], [
+            'Ana Pérez', '02/11/2026', '3 actividad(es) · 2 atención(es) social(es) · 1 compromiso(s)',
         ])
+        self.assertEqual(section['editar_texto'], 'Gestionar persona')
+
+    def test_coordinator_can_open_people_list(self):
+        manager = Mock()
+        manager.filter.return_value.distinct.return_value.annotate.return_value.prefetch_related.return_value.order_by.return_value = []
+        request = RequestFactory().get('/administrador/solicitantes/')
+        request.session = {'user_role': 'COORDINADOR'}
+
+        with (
+            patch.object(PersonaUsuaria, 'objects', manager),
+            patch('admin_demo_app.views.render', return_value='rendered') as render,
+        ):
+            response = admin_solicitantes_view(request)
+
+        self.assertEqual(response, 'rendered')
+        self.assertEqual(render.call_args.args[2]['titulo'], 'Personas atendidas')
 
 
 class UserInputValidationTests(SimpleTestCase):

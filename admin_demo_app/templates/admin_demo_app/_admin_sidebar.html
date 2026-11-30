@@ -10,7 +10,7 @@
             <a href="{% url 'admin_delegaciones_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'delegaciones' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Delegaciones</a>
             <a href="{% url 'admin_roles_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'roles' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Roles</a>
             <a href="{% url 'admin_usuarios_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'usuarios' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Usuarios</a>
-            <a href="{% url 'admin_solicitantes_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'solicitantes' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Solicitantes</a>
+            <a href="{% url 'admin_solicitantes_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'personas' or seccion_activa == 'solicitantes' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Personas atendidas</a>
             <a href="{% url 'admin_items_metas_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'items_metas' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Ítems y metas</a>
             <a href="{% url 'admin_periodos_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'periodos' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Períodos de medición</a>
             <a href="{% url 'admin_tipos_atencion_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'tipos_atencion' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Tipo de Atención</a>
@@ -18,6 +18,7 @@
             <a href="{% url 'admin_atenciones_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'atenciones' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Atenciones</a>
             <a href="{% url 'admin_auditoria_view' %}" class="flex items-center px-3 py-2.5 rounded-lg transition {% if seccion_activa == 'auditoria' %}bg-red-900 text-white{% else %}text-red-100 hover:bg-red-800{% endif %}">Auditoría</a>
         {% elif request.session.user_role == 'COORDINADOR' %}
+            <a href="{% url 'admin_solicitantes_view' %}" class="block px-3 py-2.5 rounded-lg text-red-100 hover:bg-red-800">Personas atendidas</a>
             <a href="{% url 'role_dashboard_view' %}#operacion" class="block px-3 py-2.5 rounded-lg text-red-100 hover:bg-red-800">Supervisión transversal</a>
             <a href="{% url 'role_dashboard_view' %}#indicadores" class="block px-3 py-2.5 rounded-lg text-red-100 hover:bg-red-800">Indicadores</a>
             <a href="{% url 'role_dashboard_view' %}#criterios" class="block px-3 py-2.5 rounded-lg text-red-100 hover:bg-red-800">Criterios y mejoras</a>
