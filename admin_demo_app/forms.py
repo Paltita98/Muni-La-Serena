@@ -216,7 +216,7 @@ class MetaForm(forms.ModelForm):
         periodo_id = self.instance.periodo_id
         if self.instance.pk and len(funcionarios) > 1:
             self.add_error('funcionarios', 'Para editar una meta existente, selecciona un solo funcionario.')
-        if item and any(funcionario.cargo_id != item.cargo_id for funcionario in funcionarios):
+        if item and any(funcionario.cargo_id != item.cargo_id for funcionario in funcionarios) and not getattr(self, 'allow_cross_cargo', False):
             self.add_error('funcionarios', 'Todos los funcionarios deben pertenecer al cargo del ítem seleccionado.')
         if item and periodo_id:
             for funcionario in funcionarios:

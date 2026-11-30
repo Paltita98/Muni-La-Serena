@@ -273,7 +273,11 @@ class Meta(models.Model):
         from django.core.exceptions import ValidationError
         if self.item_id:
             self.cargo = self.item.cargo
-        if self.funcionario_id and self.funcionario.cargo_id != self.item.cargo_id:
+        if (
+            self.funcionario_id
+            and self.funcionario.cargo_id != self.item.cargo_id
+            and not getattr(self, '_allow_cross_cargo', False)
+        ):
             raise ValidationError({'funcionario': 'El funcionario debe pertenecer al cargo del ítem seleccionado.'})
 
     def __str__(self):

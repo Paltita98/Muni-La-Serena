@@ -517,11 +517,10 @@ class DelegadoCompromisoForm(forms.ModelForm):
 
 class DelegadoMetaForm(MetaForm):
     def __init__(self, *args, delegacion=None, **kwargs):
+        self.allow_cross_cargo = True
         super().__init__(*args, **kwargs)
-        item_id = self.data.get('item') if self.is_bound else self.instance.item_id
+        self.instance._allow_cross_cargo = True
         officials = Usuario.objects.filter(delegacion=delegacion) if delegacion else Usuario.objects.none()
-        if item_id:
-            officials = officials.filter(cargo_id=ItemMedicion.objects.filter(pk=item_id).values('cargo_id')[:1])
         self.fields['funcionarios'].queryset = officials.order_by('apellidos', 'nombres')
         self.fields['funcionarios'].required = True
         self.fields['funcionarios'].widget = forms.CheckboxSelectMultiple(attrs={'class': 'space-y-2'})

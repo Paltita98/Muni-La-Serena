@@ -165,16 +165,56 @@ class DelegadoMetaFormTests(SimpleTestCase):
         with patch(
             'funcionario_demo_app.forms.Usuario.objects.filter',
             side_effect=[active_staff_queryset, delegation_staff_queryset],
-        ):
+        ) as user_filter:
             form = DelegadoMetaForm(delegacion=delegation)
 
+        user_filter.assert_called_with(delegacion=delegation)
         delegation_staff_queryset.filter.assert_not_called()
+        delegation_staff_queryset.order_by.assert_called_once_with('apellidos', 'nombres')
         self.assertIs(
             form.fields['funcionarios'].queryset,
             delegation_staff_queryset.order_by.return_value.all.return_value,
         )
         self.assertTrue(form.fields['funcionarios'].required)
         self.assertEqual(form.fields['funcionarios'].widget.__class__.__name__, 'CheckboxSelectMultiple')
+
+    def test_staff_with_another_cargo_is_allowed_for_delegated_meta(self):
+        item_cargo = Cargo(pk=7)
+        funcionario_atencion_social = SimpleNamespace(cargo_id=12)
+        form = DelegadoMetaForm()
+        form.cleaned_data = {
+            'item': SimpleNamespace(cargo=item_cargo, cargo_id=item_cargo.pk),
+            'funcionarios': [funcionario_atencion_social],
+        }
+        form._errors = {}
+
+        form.clean()
+
+        self.assertNotIn('funcionarios', form.errors)
+
+    def test_delegated_meta_model_validation_allows_staff_from_another_cargo(self):
+        item_cargo = Cargo(pk=7, nombre='Cargo del ítem')
+        staff_cargo = Cargo(pk=12, nombre='Atención Social')
+        item = ItemMedicion(pk=21, cargo=item_cargo, nombre='Repartir insumos')
+        funcionario = Usuario(pk=31, cargo=staff_cargo)
+        meta = Meta(item=item, funcionario=funcionario)
+
+        meta._allow_cross_cargo = True
+        meta.clean()
+
+        self.assertEqual(meta.cargo, item_cargo)
+
+    def test_regular_meta_model_validation_still_rejects_cargo_mismatch(self):
+        item = ItemMedicion(
+            pk=22,
+            cargo=Cargo(pk=7, nombre='Cargo del ítem'),
+            nombre='Repartir insumos',
+        )
+        funcionario = Usuario(pk=32, cargo=Cargo(pk=12, nombre='Atención Social'))
+        meta = Meta(item=item, funcionario=funcionario)
+
+        with self.assertRaises(ValidationError):
+            meta.clean()
 
     def test_goal_form_does_not_extend_sidebar_layout(self):
         template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'delegado_meta_formulario.html'
