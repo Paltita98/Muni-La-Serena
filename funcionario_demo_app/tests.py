@@ -176,7 +176,18 @@ class DelegadoMetaFormTests(SimpleTestCase):
             delegation_staff_queryset.order_by.return_value.all.return_value,
         )
         self.assertTrue(form.fields['funcionarios'].required)
-        self.assertEqual(form.fields['funcionarios'].widget.__class__.__name__, 'CheckboxSelectMultiple')
+        self.assertEqual(form.fields['funcionarios'].widget.input_type, 'hidden')
+
+    def test_delegate_goal_form_uses_transfer_selector_for_staff(self):
+        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'delegado_meta_formulario.html'
+        template = template_path.read_text(encoding='utf-8')
+
+        self.assertIn('data-official-transfer', template)
+        self.assertIn('data-official-list="available"', template)
+        self.assertIn('data-official-list="assigned"', template)
+        self.assertIn('data-transfer="available"', template)
+        self.assertIn('data-transfer="assigned"', template)
+        self.assertNotIn('cargo_id', template)
 
     def test_staff_with_another_cargo_is_allowed_for_delegated_meta(self):
         item_cargo = Cargo(pk=7)
