@@ -132,6 +132,20 @@ class ActividadesTemplateTests(SimpleTestCase):
         self.assertIn('person.descripcion', template)
         self.assertNotIn('person.telefono', template)
 
+    def test_activity_autocomplete_reads_search_url_from_picker(self):
+        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'registrar_actividad.html'
+        template = template_path.read_text(encoding='utf-8')
+
+        self.assertIn('picker.dataset.searchUrl', template)
+        self.assertNotIn('results.dataset.searchUrl', template)
+
+
+class AtencionSocialFormTests(SimpleTestCase):
+    def test_form_does_not_offer_related_activity(self):
+        form = AtencionSocialForm()
+
+        self.assertNotIn('actividad', form.fields)
+
 
 class AgendaTemplateTests(SimpleTestCase):
     def test_history_renders_new_commitments(self):
@@ -862,15 +876,10 @@ class AtencionesSocialesViewTests(SimpleTestCase):
         persona = SimpleNamespace(pk=9, nombre='María Pérez', referencia_anonima='CASO-001')
         funcionario = SimpleNamespace(pk=4)
         tipo = SimpleNamespace(pk=3)
-        actividad = SimpleNamespace(pk=12)
-        activity_query = Mock()
-        activity_query.all.return_value = activity_query
-        activity_query.order_by.return_value = activity_query
         catalog_query = Mock()
         catalog_query.all.return_value = catalog_query
         catalog_query.order_by.return_value = catalog_query
         with (
-            patch.object(Actividad, 'objects', Mock(filter=Mock(return_value=activity_query))),
             patch.object(CatalogoTipo, 'objects', Mock(filter=Mock(return_value=catalog_query))),
         ):
             form = AtencionSocialForm(funcionario=funcionario)
@@ -887,7 +896,6 @@ class AtencionesSocialesViewTests(SimpleTestCase):
             'orden_gestion': 2,
             'fecha': date(2026, 9, 25),
             'resultado': 'Derivación realizada',
-            'actividad': actividad,
         }
         person_manager = Mock()
         person_manager.get_or_create.return_value = (persona, False)
@@ -913,7 +921,6 @@ class AtencionesSocialesViewTests(SimpleTestCase):
             orden_gestion=2,
             fecha=date(2026, 9, 25),
             resultado='Derivación realizada',
-            actividad=actividad,
         )
 
     def test_form_save_generates_code_for_new_person(self):
@@ -921,7 +928,6 @@ class AtencionesSocialesViewTests(SimpleTestCase):
         funcionario = SimpleNamespace(pk=4)
         tipo = SimpleNamespace(pk=3)
         with (
-            patch.object(Actividad, 'objects', Mock()),
             patch.object(CatalogoTipo, 'objects', Mock()),
         ):
             form = AtencionSocialForm(funcionario=funcionario)
@@ -938,7 +944,6 @@ class AtencionesSocialesViewTests(SimpleTestCase):
             'orden_gestion': 1,
             'fecha': date(2026, 9, 25),
             'resultado': '',
-            'actividad': None,
         }
         person_manager = Mock()
         person_manager.create.return_value = persona

@@ -593,13 +593,6 @@ class AtencionSocialForm(PersonaSolicitanteFields, forms.Form):
         required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
-    actividad = forms.ModelChoiceField(
-        label="Actividad relacionada (opcional)",
-        queryset=Actividad.objects.none(),
-        required=False,
-        empty_label="Sin actividad relacionada",
-    )
-
     def __init__(self, *args, funcionario=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.funcionario = funcionario
@@ -624,9 +617,6 @@ class AtencionSocialForm(PersonaSolicitanteFields, forms.Form):
                 alcance |= Q(pk__in=autorizadas.values('pk'))
             delegaciones = delegaciones.filter(alcance) if alcance.children else delegaciones.none()
         self.fields['delegacion'].queryset = delegaciones.order_by('nombre')
-        self.fields["actividad"].queryset = Actividad.objects.filter(
-            funcionario=funcionario,
-        ).order_by("-fecha_actividad") if funcionario else Actividad.objects.none()
 
     def clean(self):
         cleaned_data = super().clean()
@@ -658,5 +648,4 @@ class AtencionSocialForm(PersonaSolicitanteFields, forms.Form):
             orden_gestion=self.cleaned_data["orden_gestion"],
             fecha=self.cleaned_data["fecha"],
             resultado=self.cleaned_data["resultado"],
-            actividad=self.cleaned_data["actividad"],
         )
