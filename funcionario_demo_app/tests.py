@@ -116,6 +116,21 @@ class ActividadesTemplateTests(SimpleTestCase):
         self.assertIn('<option value="validada">Validada</option>', template)
         self.assertIn("validada: { label: 'Validada', className: 'success' }", template)
 
+    def test_activity_form_renders_person_picker_for_hidden_contact_name(self):
+        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'registrar_actividad.html'
+        template = template_path.read_text(encoding='utf-8')
+
+        self.assertIn("field.is_hidden and field.name != 'contacto_nombre'", template)
+        self.assertIn('data-activity-person-picker', template)
+        self.assertIn('data-activity-person-add', template)
+
+    def test_person_search_result_uses_description_instead_of_phone(self):
+        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'registrar_actividad.html'
+        template = template_path.read_text(encoding='utf-8')
+
+        self.assertIn('person.descripcion', template)
+        self.assertNotIn('person.telefono', template)
+
 
 class AgendaTemplateTests(SimpleTestCase):
     def test_history_renders_new_commitments(self):
@@ -1328,6 +1343,8 @@ class OrganizacionesJJVVCrudTests(TestCase):
         self.assertEqual(result['id'], directiva.pk)
         self.assertTrue(result['es_directiva'])
         self.assertEqual(result['organizaciones'][0]['nombre'], 'Junta de Vecinos El Faro')
+        self.assertEqual(result['descripcion'], 'Presidente de Junta de Vecinos El Faro')
+        self.assertNotIn('telefono', result)
 
     def test_create_search_update_and_delete_organization(self):
         delegacion_usuario = self.iniciar_sesion_organizaciones()

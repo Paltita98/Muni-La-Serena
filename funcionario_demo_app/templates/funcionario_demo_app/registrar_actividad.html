@@ -15,7 +15,7 @@
             {% csrf_token %}
             {% if not form %}<p class="text-red-600">No se pudo cargar el formulario.</p>{% endif %}
             {% for field in form %}
-                {% if field.is_hidden %}
+                {% if field.is_hidden and field.name != 'contacto_nombre' %}
                     {{ field }}
                 {% elif field.name == 'origen_tipo' %}
                     <fieldset id="activity-origin-options" {% if not form.contacto_persona.value %}hidden{% endif %} class="rounded-lg border border-red-100 bg-red-50 p-4">
@@ -131,10 +131,9 @@
                             option.type = 'button';
                             option.className = 'block w-full rounded border border-gray-200 bg-white px-3 py-2 text-left text-sm hover:bg-gray-50';
                             const organizationNames = person.organizaciones.map((organization) => organization.nombre);
-                            option.textContent = `${person.nombre} · ${person.rut || person.referencia}${organizationNames.length ? ` · OROC: ${organizationNames.join(', ')}` : ''}`;
+                            option.textContent = `${person.nombre} · ${person.rut || person.referencia} · ${person.descripcion || 'Sin descripción asociada'}`;
                             option.addEventListener('click', () => {
                                 nameInput.value = person.nombre;
-                                if (phoneInput) phoneInput.value = person.telefono || '';
                                 resetOrocSelection();
                                 if (personInput) personInput.value = person.id;
                                 newFields.forEach((field) => { if (field) field.value = ''; });
