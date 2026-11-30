@@ -1160,6 +1160,33 @@ class OrganizacionesJJVVCrudTests(TestCase):
         self.assertEqual(actividad.origen_tipo, 'organizacion')
         self.assertEqual(actividad.organizacion, organizacion)
 
+    def test_activity_form_creates_and_links_new_person(self):
+        delegacion = Delegacion.objects.create(nombre='Delegación actividad persona nueva')
+        cargo = Cargo.objects.create(nombre='Gestor actividad persona nueva')
+        funcionario = Usuario.objects.create(
+            identificador_inst='FUNC-PERSONA-NUEVA', nombres='Juan', apellidos='Pérez',
+            email='juan.persona.nueva@muni.test', password_hash='hash', delegacion=delegacion,
+            cargo=cargo,
+        )
+        item = ItemMedicion.objects.create(cargo=cargo, nombre='Actividad con persona nueva')
+        form = ActividadForm(data={
+            'fecha_actividad': '2026-11-23',
+            'item': item.pk,
+            'accion': 'Reunión',
+            'descripcion': 'Atención a una persona nueva',
+            'nuevo_rut': '19864005-0',
+            'nuevo_nombre': 'Ana Pérez',
+            'nuevo_telefono': '+56912345678',
+        }, funcionario=funcionario)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        actividad = form.save(commit=False)
+
+        self.assertEqual(actividad.contacto_persona.nombre, 'Ana Pérez')
+        self.assertEqual(actividad.contacto_persona.rut, '19864005-0')
+        self.assertEqual(actividad.contacto_nombre, 'Ana Pérez')
+        self.assertEqual(actividad.contacto_telefono, '+56912345678')
+
     def test_activity_form_rejects_unlinked_organization(self):
         delegacion = Delegacion.objects.create(nombre='Delegación actividad validación')
         directiva = PersonaUsuaria.objects.create(

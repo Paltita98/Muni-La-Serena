@@ -29,11 +29,41 @@
                         {{ field }}
                         {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
                     </div>
+                {% elif field.name == 'contacto_nombre' %}
+                    <section class="space-y-2" data-activity-person-picker data-search-url="{% url 'buscar_personas_view' %}">
+                        {{ field }}
+                        <label for="activity-person-query" class="block text-sm font-medium text-gray-700">Nombre completo</label>
+                        <input id="activity-person-query" type="search" autocomplete="off" placeholder="Buscar por nombre o RUT" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" data-activity-person-query>
+                        <div class="text-sm text-gray-600" data-activity-person-selected aria-live="polite">
+                            {% if form.nuevo_nombre.value %}Nueva persona: {{ form.nuevo_nombre.value }}{% elif field.value %}Seleccionada: {{ field.value }}{% else %}No hay una persona seleccionada.{% endif %}
+                        </div>
+                        <div class="space-y-1" data-activity-person-results role="listbox" aria-label="Resultados de personas"></div>
+                        <button type="button" class="text-sm font-medium text-red-700 hover:underline" data-activity-person-add>+ Agregar persona nueva</button>
+                        {% for error in form.contacto_persona.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
+                        <dialog data-activity-person-dialog data-show-on-load="{% if form.nuevo_rut.errors or form.nuevo_nombre.errors or form.nuevo_telefono.errors %}true{% else %}false{% endif %}" class="m-auto w-[min(96vw,32rem)] rounded-lg border border-gray-200 bg-white p-0 shadow-xl backdrop:bg-black/40">
+                            <div class="space-y-4 p-5">
+                                <div><h2 class="text-lg font-semibold text-gray-900">Agregar persona</h2><p class="mt-1 text-sm text-gray-600">Ingresa sus datos para asociarla a la actividad.</p></div>
+                                {% for new_field in form %}
+                                    {% if new_field.name == 'nuevo_rut' or new_field.name == 'nuevo_nombre' or new_field.name == 'nuevo_telefono' %}
+                                        <div>
+                                            <label for="{{ new_field.id_for_label }}" class="mb-1 block text-sm font-medium text-gray-700">{{ new_field.label }} *</label>
+                                            {{ new_field }}
+                                            {% for error in new_field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                                <div class="flex justify-end gap-2">
+                                    <button type="button" class="rounded border border-gray-300 px-3 py-2 text-sm" data-activity-person-cancel>Cancelar</button>
+                                    <button type="button" class="rounded bg-red-700 px-3 py-2 text-sm font-medium text-white" data-activity-person-confirm>Usar esta persona</button>
+                                </div>
+                            </div>
+                        </dialog>
+                    </section>
+                {% elif field.name == 'nuevo_rut' or field.name == 'nuevo_nombre' or field.name == 'nuevo_telefono' %}
                 {% else %}
                     <div>
                         <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
                         {{ field }}
-                        {% if field.name == 'contacto_nombre' %}<div id="activity-contact-results" data-search-url="{% url 'buscar_personas_view' %}" class="mt-1 space-y-1" role="listbox" aria-label="Resultados de personas y organizaciones"></div>{% endif %}
                         {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
                     </div>
                 {% endif %}
@@ -47,16 +77,22 @@
     </div>
     <script>
         (() => {
+            const picker = document.querySelector('[data-activity-person-picker]');
+            const queryInput = picker?.querySelector('[data-activity-person-query]');
+            const selected = picker?.querySelector('[data-activity-person-selected]');
+            const results = picker?.querySelector('[data-activity-person-results]');
+            const dialog = picker?.querySelector('[data-activity-person-dialog]');
+            const newFields = ['nuevo_rut', 'nuevo_nombre', 'nuevo_telefono'].map((name) => picker?.querySelector(`[name="${name}"]`));
             const nameInput = document.getElementById('id_contacto_nombre');
             const phoneInput = document.getElementById('id_contacto_telefono');
-            const results = document.getElementById('activity-contact-results');
             const personInput = document.getElementById('id_contacto_persona');
             const originOptions = document.getElementById('activity-origin-options');
             const organizationField = document.getElementById('activity-organization-field');
             const organizationSelect = document.getElementById('id_organizacion');
             const originInputs = document.querySelectorAll('[name="origen_tipo"]');
-            if (!nameInput || !results) return;
+            if (!nameInput || !queryInput || !results || !dialog) return;
             let timer;
+            if (dialog.dataset.showOnLoad === 'true') dialog.showModal();
             const resetOrocSelection = () => {
                 if (personInput) personInput.value = '';
                 if (originOptions) originOptions.hidden = true;
@@ -74,11 +110,14 @@
             };
             originInputs.forEach((input) => input.addEventListener('change', updateOrganizationChoice));
             updateOrganizationChoice();
-            nameInput.addEventListener('input', () => {
+            queryInput.addEventListener('input', () => {
                 clearTimeout(timer);
                 results.replaceChildren();
                 resetOrocSelection();
-                const query = nameInput.value.trim();
+                nameInput.value = '';
+                if (phoneInput) phoneInput.value = '';
+                selected.textContent = 'No hay una persona seleccionada.';
+                const query = queryInput.value.trim();
                 if (query.length < 2) return;
                 timer = setTimeout(async () => {
                     try {
@@ -98,6 +137,9 @@
                                 if (phoneInput) phoneInput.value = person.telefono || '';
                                 resetOrocSelection();
                                 if (personInput) personInput.value = person.id;
+                                newFields.forEach((field) => { if (field) field.value = ''; });
+                                selected.textContent = `Seleccionada: ${option.textContent}`;
+                                queryInput.value = '';
                                 if (person.es_directiva && organizationNames.length) {
                                     originOptions.hidden = false;
                                     originInputs.forEach((input) => { input.required = true; });
@@ -113,6 +155,25 @@
                         results.replaceChildren();
                     }
                 }, 180);
+            });
+            picker.querySelector('[data-activity-person-add]').addEventListener('click', () => {
+                resetOrocSelection();
+                nameInput.value = '';
+                if (phoneInput) phoneInput.value = '';
+                newFields[1].value = queryInput.value.trim();
+                selected.textContent = 'Completa los datos de la nueva persona.';
+                dialog.showModal();
+            });
+            picker.querySelector('[data-activity-person-cancel]').addEventListener('click', () => dialog.close());
+            picker.querySelector('[data-activity-person-confirm]').addEventListener('click', () => {
+                if (newFields.every((field) => field && field.value.trim())) {
+                    nameInput.value = newFields[1].value.trim();
+                    if (phoneInput) phoneInput.value = newFields[2].value.trim();
+                    selected.textContent = `Nueva persona: ${newFields[1].value.trim()} · ${newFields[0].value.trim()}`;
+                    queryInput.value = '';
+                    results.replaceChildren();
+                    dialog.close();
+                }
             });
         })();
     </script>

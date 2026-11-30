@@ -272,6 +272,9 @@ class VerificacionEvidenciaForm(forms.Form):
 
 class ActividadForm(forms.ModelForm):
     evidencia = ImageEvidenceField(required=False, label="Adjuntar imagen de evidencia")
+    nuevo_rut = forms.CharField(label='RUT', max_length=12, required=False)
+    nuevo_nombre = forms.CharField(label='Nombre completo', max_length=150, required=False)
+    nuevo_telefono = forms.CharField(label='Teléfono', max_length=20, required=False)
 
     class Meta:
         model = Actividad
@@ -283,6 +286,9 @@ class ActividadForm(forms.ModelForm):
             "contacto_nombre",
             "contacto_telefono",
             "contacto_persona",
+            "nuevo_rut",
+            "nuevo_nombre",
+            "nuevo_telefono",
             "origen_tipo",
             "organizacion",
         )
@@ -300,6 +306,8 @@ class ActividadForm(forms.ModelForm):
             "fecha_actividad": forms.DateInput(attrs={"type": "date"}),
             "accion": forms.TextInput(),
             "descripcion": forms.Textarea(attrs={"rows": 3}),
+            "contacto_nombre": forms.HiddenInput(),
+            "contacto_telefono": forms.HiddenInput(),
             "contacto_persona": forms.HiddenInput(),
             "origen_tipo": forms.RadioSelect(),
         }
@@ -320,6 +328,10 @@ class ActividadForm(forms.ModelForm):
             ).distinct().order_by('organizaciones')
         self.fields['organizacion'].queryset = organizaciones
         self.fields['organizacion'].required = False
+        self.fields['contacto_persona'].required = False
+        self.fields['nuevo_rut'].widget.attrs.update({'autocomplete': 'off', 'class': 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm'})
+        self.fields['nuevo_nombre'].widget.attrs.update({'autocomplete': 'name', 'class': 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm'})
+        self.fields['nuevo_telefono'].widget.attrs.update({'autocomplete': 'tel', 'class': 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm'})
         self.fields['origen_tipo'].required = False
         if funcionario and funcionario.cargo_id:
             self.fields["item"].queryset = ItemMedicion.objects.filter(
@@ -332,6 +344,32 @@ class ActividadForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         persona = cleaned_data.get('contacto_persona')
+        nuevo_rut = (cleaned_data.get('nuevo_rut') or '').strip().replace('.', '').upper()
+        nuevo_nombre = (cleaned_data.get('nuevo_nombre') or '').strip()
+        nuevo_telefono = (cleaned_data.get('nuevo_telefono') or '').strip()
+        if persona:
+            cleaned_data['contacto_nombre'] = persona.nombre
+            cleaned_data['contacto_telefono'] = persona.telefono
+            cleaned_data['nuevo_rut'] = ''
+            cleaned_data['nuevo_nombre'] = ''
+            cleaned_data['nuevo_telefono'] = ''
+        elif any((nuevo_rut, nuevo_nombre, nuevo_telefono)):
+            if not nuevo_rut:
+                self.add_error('nuevo_rut', 'Ingresa el RUT de la persona.')
+            else:
+                try:
+                    validate_chilean_rut(nuevo_rut)
+                except forms.ValidationError as error:
+                    self.add_error('nuevo_rut', error)
+                if PersonaUsuaria.objects.filter(rut__iexact=nuevo_rut).exists():
+                    self.add_error('nuevo_rut', 'Este RUT ya está registrado. Búscalo y selecciónalo.')
+            if not nuevo_nombre:
+                self.add_error('nuevo_nombre', 'Ingresa el nombre de la persona.')
+            if not nuevo_telefono:
+                self.add_error('nuevo_telefono', 'Ingresa el teléfono de la persona.')
+            cleaned_data['nuevo_rut'] = nuevo_rut
+            cleaned_data['nuevo_nombre'] = nuevo_nombre
+            cleaned_data['nuevo_telefono'] = nuevo_telefono
         origen_tipo = cleaned_data.get('origen_tipo')
         organizacion = cleaned_data.get('organizacion')
         if persona:
@@ -363,6 +401,24 @@ class ActividadForm(forms.ModelForm):
         if not self.funcionario:
             self.add_error(None, "No existe un funcionario activo para registrar la actividad.")
         return cleaned_data
+
+    def save(self, commit=True):
+        actividad = super().save(commit=False)
+        persona = self.cleaned_data.get('contacto_persona')
+        if not persona and self.cleaned_data.get('nuevo_nombre'):
+            persona = PersonaUsuaria.crear_con_referencia_incremental(
+                rut=self.cleaned_data['nuevo_rut'],
+                nombre=self.cleaned_data['nuevo_nombre'],
+                telefono=self.cleaned_data['nuevo_telefono'],
+            )
+        actividad.contacto_persona = persona
+        if persona:
+            actividad.contacto_nombre = persona.nombre
+            actividad.contacto_telefono = persona.telefono
+        if commit:
+            actividad.save()
+            self.save_m2m()
+        return actividad
 
 
 class CompromisoForm(PersonaSolicitanteFields, forms.ModelForm):
