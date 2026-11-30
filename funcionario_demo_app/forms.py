@@ -3,6 +3,7 @@ from PIL import Image, UnidentifiedImageError
 from django.db.models import Q
 from django.utils import timezone
 
+from admin_demo_app.forms import MetaForm
 from admin_demo_app.models import (
     Actividad,
     AtencionSocial,
@@ -512,6 +513,32 @@ class DelegadoCompromisoForm(forms.ModelForm):
                 "class",
                 "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
             )
+
+
+class DelegadoMetaForm(MetaForm):
+    def __init__(self, *args, delegacion=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        item_id = self.data.get('item') if self.is_bound else self.instance.item_id
+        officials = Usuario.objects.filter(delegacion=delegacion) if delegacion else Usuario.objects.none()
+        if item_id:
+            officials = officials.filter(cargo_id=ItemMedicion.objects.filter(pk=item_id).values('cargo_id')[:1])
+        if self.instance.pk and self.instance.funcionario_id:
+            officials = officials.filter(
+                Q(estado='activo') | Q(pk=self.instance.funcionario_id),
+            )
+        else:
+            officials = officials.filter(estado='activo')
+        self.fields['funcionarios'].queryset = officials.order_by('apellidos', 'nombres')
+        self.fields['funcionarios'].required = True
+        self.fields['funcionarios'].widget = forms.CheckboxSelectMultiple(attrs={'class': 'space-y-2'})
+        self.fields['funcionarios'].help_text = 'Selecciona uno o varios funcionarios de tu delegación.'
+        for field_name, field in self.fields.items():
+            if field_name != 'funcionarios':
+                field.widget.attrs.setdefault(
+                    'class',
+                    'w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm '
+                    'focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-100',
+                )
 
 
 class CompromisoEstadoForm(forms.Form):

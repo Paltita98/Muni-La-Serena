@@ -564,6 +564,89 @@ class FlujoCompromisosTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(compromiso.fecha_comprometida, date(2026, 12, 15))
 
+    def test_delegate_meta_list_only_shows_current_period_staff_from_own_delegation(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        cargo = self.actividad.item.cargo
+        Meta.objects.create(
+            item=self.actividad.item,
+            cargo=cargo,
+            funcionario=self.funcionario,
+            periodo=self.periodo,
+            valor_objetivo=10,
+            ponderador_pct=100,
+            autor=self.delegado,
+        )
+        Meta.objects.create(
+            item=self.actividad.item,
+            cargo=cargo,
+            funcionario=self.otro_funcionario,
+            periodo=self.periodo,
+            valor_objetivo=20,
+            ponderador_pct=100,
+            autor=self.delegado,
+        )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.get(reverse('delegado_metas_view'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'funcionario Prueba')
+        self.assertNotContains(response, 'otro Prueba')
+
+    def test_delegate_can_create_meta_for_own_staff_and_period(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        self.funcionario.cargo = self.actividad.item.cargo
+        self.funcionario.save(update_fields=['cargo'])
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.post(reverse('delegado_meta_nueva_view'), {
+            'item': self.actividad.item.pk,
+            'funcionarios': [self.funcionario.pk],
+            'valor_objetivo': '10',
+            'ponderador_pct': '100',
+            'umbral_minimo_pct': '80',
+            'maximo_computable_pct': '150',
+            'vigente': 'on',
+        })
+
+        self.assertRedirects(response, reverse('delegado_metas_view'))
+        meta = Meta.objects.get(funcionario=self.funcionario, periodo=self.periodo)
+        self.assertEqual(meta.autor, self.delegado)
+        self.assertEqual(meta.item, self.actividad.item)
+
+    def test_delegate_cannot_create_or_manage_meta_for_another_delegation(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        cargo = self.actividad.item.cargo
+        self.otro_funcionario.cargo = cargo
+        self.otro_funcionario.save(update_fields=['cargo'])
+        meta_ajena = Meta.objects.create(
+            item=self.actividad.item,
+            cargo=cargo,
+            funcionario=self.otro_funcionario,
+            periodo=self.periodo,
+            valor_objetivo=10,
+            ponderador_pct=100,
+            autor=self.delegado,
+        )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        create_response = self.client.post(reverse('delegado_meta_nueva_view'), {
+            'item': self.actividad.item.pk,
+            'funcionarios': [self.otro_funcionario.pk],
+            'valor_objetivo': '10',
+            'ponderador_pct': '100',
+            'umbral_minimo_pct': '80',
+            'maximo_computable_pct': '150',
+            'vigente': 'on',
+        })
+        edit_response = self.client.get(reverse('delegado_meta_editar_view', args=[meta_ajena.pk]))
+        delete_response = self.client.post(reverse('delegado_meta_eliminar_view', args=[meta_ajena.pk]))
+
+        self.assertEqual(create_response.status_code, 200)
+        self.assertEqual(edit_response.status_code, 404)
+        self.assertEqual(delete_response.status_code, 404)
+        self.assertTrue(Meta.objects.filter(pk=meta_ajena.pk).exists())
+
     def test_delegate_evidence_endpoint_returns_only_delegation_files(self):
         Evidencia.objects.create(
             actividad=self.actividad,

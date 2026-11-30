@@ -502,8 +502,13 @@ def admin_items_metas_view(request):
         {'estado': item.estado, 'cargo': item.cargo.nombre.casefold()},
         reverse('editar_item_view', args=[item.pk]), reverse('eliminar_item_view'), item.pk,
     ) for item in items]
-    metas = Meta.objects.select_related('item', 'item__cargo', 'cargo', 'funcionario', 'periodo').order_by('-fecha_registro')
-    periodos = Periodo.objects.order_by('-fecha_inicio')
+    periodo_actual = Periodo.objects.filter(estado='abierto').order_by('-fecha_inicio').first()
+    metas = (
+        Meta.objects.filter(periodo=periodo_actual)
+        .select_related('item', 'item__cargo', 'cargo', 'funcionario', 'periodo')
+        .order_by('-fecha_registro')
+        if periodo_actual else Meta.objects.none()
+    )
     meta_rows = [_listing_row(
         [f'META-{meta.pk}', meta.item.nombre, str(meta.funcionario or meta.item.cargo), str(meta.valor_objetivo), f'{meta.ponderador_pct}%'],
         f'META-{meta.pk} {meta.item.nombre} {meta.cargo or ""} {meta.funcionario or ""} {meta.periodo} {meta.valor_objetivo}',
@@ -514,8 +519,9 @@ def admin_items_metas_view(request):
         {'titulo': 'Ítems del proyecto', 'columnas': ['Código', 'Nombre', 'Descripción', 'Cargo', 'Estado'],
          'filas': item_rows, 'filtros': [_filter('estado', 'Estado', [('activo', 'Activo'), ('inactivo', 'Inactivo')]), _filter('cargo', 'Cargo', [(c.casefold(), c) for c in cargos if c])],
          'crear_url': reverse('nuevo_item_view'), 'crear_texto': 'Nuevo ítem', 'editar': True, 'eliminar': True},
-        {'titulo': 'Metas', 'columnas': ['Código', 'Ítem', 'Asignación', 'Valor objetivo', 'Ponderación'],
-         'filas': meta_rows, 'filtros': [_filter('vigente', 'Estado', [('vigente', 'Vigente'), ('inactiva', 'Inactiva')]), _filter('periodo', 'Período', [(str(p.pk), str(p)) for p in periodos])],
+        {'titulo': f'Metas del período actual ({periodo_actual})' if periodo_actual else 'Metas del período actual (sin período abierto)',
+         'columnas': ['Código', 'Ítem', 'Asignación', 'Valor objetivo', 'Ponderación'],
+         'filas': meta_rows, 'filtros': [_filter('vigente', 'Estado', [('vigente', 'Vigente'), ('inactiva', 'Inactiva')])],
          'crear_url': reverse('nueva_meta_view'), 'crear_texto': 'Nueva meta', 'editar': True, 'eliminar': True},
     ])
 
@@ -640,8 +646,16 @@ def gestionar_meta_view(request, meta_id=None):
     if denied:
         return denied
     meta = get_object_or_404(Meta, pk=meta_id) if meta_id else None
+    if meta is None:
+        periodo_actual = Periodo.objects.filter(estado='abierto').order_by('-fecha_inicio').first()
+        if periodo_actual is None:
+            messages.error(request, 'No se puede crear una meta porque no hay un período abierto.')
+            return redirect('admin_catalogos_view')
+        instance = Meta(periodo_id=periodo_actual.pk)
+    else:
+        instance = meta
     if request.method == 'POST':
-        form = MetaForm(request.POST, instance=meta)
+        form = MetaForm(request.POST, instance=instance)
         if form.is_valid():
             actor_id = request.session.get('user_id')
             autor = meta.autor if meta else get_object_or_404(
@@ -699,7 +713,7 @@ def gestionar_meta_view(request, meta_id=None):
             messages.success(request, mensajes)
             return redirect('admin_catalogos_view')
     else:
-        form = MetaForm(instance=meta)
+        form = MetaForm(instance=instance)
     return render(request, 'admin_demo_app/registro_admin.html', {
         'form': form,
         'titulo': 'Editar meta' if meta else 'Nueva meta',

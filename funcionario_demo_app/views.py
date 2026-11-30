@@ -8,7 +8,8 @@ from pathlib import Path
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+from django.db.models.deletion import ProtectedError, RestrictedError
+from django.http import FileResponse, Http404, HttpResponseForbidden, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.dateparse import parse_date
@@ -39,6 +40,7 @@ from .forms import (
     CompromisoEstadoForm,
     CompromisoForm,
     DelegadoCompromisoForm,
+    DelegadoMetaForm,
     EvidenciaForm,
     VerificacionEvidenciaForm,
 )
@@ -261,6 +263,143 @@ def delegado_equipo_view(request):
         'page_title': 'Equipo activo',
         'page_description': 'Personas activas asignadas a tu delegación.',
     })
+
+
+def delegado_metas_view(request):
+    delegado = _delegado_actual(request)
+    if delegado is None:
+        return redirect('main:login_view')
+    delegacion = _delegacion_del_delegado(delegado)
+    periodo = _periodo_actual()
+    metas = (
+        Meta.objects.filter(
+            periodo=periodo,
+            funcionario__delegacion=delegacion,
+            funcionario__isnull=False,
+        ).select_related('item', 'item__cargo', 'funcionario', 'periodo')
+        .order_by('funcionario__apellidos', 'funcionario__nombres', 'item__nombre')
+        if delegacion and periodo else Meta.objects.none()
+    )
+    return render(request, 'funcionario_demo_app/delegado_metas.html', {
+        'delegado': delegado,
+        'delegacion': delegacion,
+        'periodo': periodo,
+        'metas': metas,
+        'active_section': 'metas',
+        'page_title': 'Metas de la delegación',
+        'page_description': 'Asigna y administra metas para funcionarios de tu equipo.',
+    })
+
+
+def delegado_meta_view(request, meta_id=None):
+    delegado = _delegado_actual(request)
+    if delegado is None:
+        return redirect('main:login_view')
+    delegacion = _delegacion_del_delegado(delegado)
+    periodo = _periodo_actual()
+    if delegacion is None or periodo is None:
+        messages.error(request, 'Necesitas una delegación y un período abierto para gestionar metas.')
+        return redirect('delegado_metas_view')
+
+    meta = None
+    if meta_id is not None:
+        meta = get_object_or_404(
+            Meta.objects.select_related('funcionario', 'periodo', 'item'),
+            pk=meta_id,
+            periodo=periodo,
+            funcionario__delegacion=delegacion,
+            funcionario__isnull=False,
+        )
+        instance = meta
+    else:
+        instance = Meta(periodo_id=periodo.pk)
+
+    form = DelegadoMetaForm(
+        request.POST or None,
+        instance=instance,
+        delegacion=delegacion,
+    )
+    if request.method == 'POST' and form.is_valid():
+        funcionarios = list(form.cleaned_data['funcionarios'])
+        metas_guardadas = []
+        with transaction.atomic():
+            meta_base = form.save(commit=False)
+            meta_base.autor = meta.autor if meta else delegado
+            if meta:
+                meta_base.funcionario = funcionarios[0]
+                meta_base.cargo = meta_base.item.cargo
+                meta_base.save()
+                metas_guardadas.append(meta_base)
+            else:
+                meta_base.periodo = periodo
+                meta_base.cargo = meta_base.item.cargo
+                meta_base.funcionario = funcionarios.pop(0)
+                meta_base.save()
+                metas_guardadas.append(meta_base)
+                for funcionario in funcionarios:
+                    copia_meta = Meta.objects.create(
+                        item=meta_base.item,
+                        cargo=meta_base.item.cargo,
+                        funcionario=funcionario,
+                        periodo=periodo,
+                        valor_objetivo=meta_base.valor_objetivo,
+                        ponderador_pct=meta_base.ponderador_pct,
+                        umbral_minimo_pct=meta_base.umbral_minimo_pct,
+                        maximo_computable_pct=meta_base.maximo_computable_pct,
+                        autor=delegado,
+                        vigente=meta_base.vigente,
+                    )
+                    metas_guardadas.append(copia_meta)
+
+        for meta_guardada in metas_guardadas:
+            notificar_asignados_meta(
+                meta_guardada,
+                delegado.pk,
+                f'Se asignó una meta para {meta_guardada.item.nombre}.',
+            )
+        messages.success(
+            request,
+            'Meta actualizada.' if meta else f'Meta asignada a {len(metas_guardadas)} funcionario(s).',
+        )
+        return redirect('delegado_metas_view')
+
+    return render(request, 'funcionario_demo_app/delegado_meta_formulario.html', {
+        'delegado': delegado,
+        'delegacion': delegacion,
+        'periodo': periodo,
+        'meta': meta,
+        'form': form,
+        'active_section': 'metas',
+        'page_title': 'Metas de la delegación',
+        'page_description': 'Configura metas para funcionarios de tu equipo.',
+    })
+
+
+def delegado_eliminar_meta_view(request, meta_id):
+    delegado = _delegado_actual(request)
+    if delegado is None:
+        return redirect('main:login_view')
+    if request.method != 'POST':
+        return HttpResponseNotAllowed(['POST'])
+    delegacion = _delegacion_del_delegado(delegado)
+    periodo = _periodo_actual()
+    if delegacion is None or periodo is None:
+        messages.error(request, 'No hay una delegación o período abierto para eliminar metas.')
+        return redirect('delegado_metas_view')
+    meta = get_object_or_404(
+        Meta,
+        pk=meta_id,
+        periodo=periodo,
+        funcionario__delegacion=delegacion,
+        funcionario__isnull=False,
+    )
+    try:
+        meta.delete()
+    except (ProtectedError, RestrictedError):
+        messages.error(request, 'No se puede eliminar esta meta porque ya tiene indicadores asociados.')
+    else:
+        messages.success(request, 'Meta eliminada correctamente.')
+    return redirect('delegado_metas_view')
 
 
 def delegado_compromisos_view(request):

@@ -12,7 +12,7 @@ from django.test import RequestFactory, SimpleTestCase
 from .forms import DelegacionForm, MetaForm, UsuarioForm
 from .models import Alerta, Auditoria, Cargo, Compromiso, Delegacion, Periodo, PersonaUsuaria, Rol, Usuario
 from .validators import validate_chilean_rut
-from .views import admin_dashboard_view, admin_solicitantes_view, admin_usuarios_view, eliminar_delegacion_view, eliminar_usuario_permanente_view, gestionar_meta_view
+from .views import admin_dashboard_view, admin_items_metas_view, admin_solicitantes_view, admin_usuarios_view, eliminar_delegacion_view, eliminar_usuario_permanente_view, gestionar_meta_view
 
 
 class AdminDashboardTests(SimpleTestCase):
@@ -259,6 +259,11 @@ class UserInputValidationTests(SimpleTestCase):
 
 
 class MetaFormTests(SimpleTestCase):
+    def test_period_is_not_selectable_in_meta_form(self):
+        form = MetaForm()
+
+        self.assertNotIn('periodo', form.fields)
+
     def test_cargo_and_unit_are_not_editable_meta_fields(self):
         form = MetaForm()
 
@@ -293,6 +298,36 @@ class AdminExportTemplateTests(SimpleTestCase):
         self.assertIn("tr[data-filter-row]:not([hidden])", template)
         self.assertIn('XLSX.writeFile', template)
 
+    def test_meta_table_queries_only_the_current_period(self):
+        class EmptyQuerySet(list):
+            def values_list(self, *args, **kwargs):
+                return self
+
+            def distinct(self):
+                return self
+
+        period = SimpleNamespace(pk=17)
+        item_manager = Mock()
+        item_manager.select_related.return_value.order_by.return_value = EmptyQuerySet()
+        meta_manager = Mock()
+        meta_manager.filter.return_value.select_related.return_value.order_by.return_value = []
+        request = RequestFactory().get('/administrador/items-metas/')
+        request.session = {'user_role': 'ADMIN'}
+
+        with (
+            patch('admin_demo_app.views._admin_access', return_value=None),
+            patch('admin_demo_app.views.ItemMedicion.objects', item_manager),
+            patch('admin_demo_app.views.Periodo.objects') as period_manager,
+            patch('admin_demo_app.views.Meta.objects', meta_manager),
+            patch('admin_demo_app.views._render_admin_listing', return_value='rendered') as render_listing,
+        ):
+            period_manager.filter.return_value.order_by.return_value.first.return_value = period
+            response = admin_items_metas_view(request)
+
+        self.assertEqual(response, 'rendered')
+        meta_manager.filter.assert_called_once_with(periodo=period)
+        self.assertIn('período actual', render_listing.call_args.args[3][1]['titulo'])
+
     def test_meta_form_supports_multiple_officials(self):
         form = MetaForm()
 
@@ -317,9 +352,9 @@ class AdminExportTemplateTests(SimpleTestCase):
         item = SimpleNamespace(cargo=cargo, cargo_id=3)
         official = SimpleNamespace(pk=5, cargo_id=3, __str__=lambda self: 'Ana Pérez')
         form = MetaForm()
+        form.instance.periodo_id = 1
         form.cleaned_data = {
             'item': item,
-            'periodo': SimpleNamespace(pk=1),
             'funcionarios': [official],
         }
         form._errors = {}
@@ -338,7 +373,7 @@ class AdminExportTemplateTests(SimpleTestCase):
             SimpleNamespace(pk=5, cargo_id=3),
             SimpleNamespace(pk=6, cargo_id=3),
         ]
-        period = SimpleNamespace(pk=1)
+        period = Periodo(pk=1)
         meta_base = SimpleNamespace(
             pk=None,
             item=item,
@@ -365,7 +400,8 @@ class AdminExportTemplateTests(SimpleTestCase):
 
         with (
             patch('admin_demo_app.views._admin_access', return_value=None),
-            patch('admin_demo_app.views.MetaForm', return_value=form),
+            patch('admin_demo_app.views.Periodo.objects') as period_manager,
+            patch('admin_demo_app.views.MetaForm', return_value=form) as meta_form_class,
             patch('admin_demo_app.views.get_object_or_404', return_value=SimpleNamespace(pk=1)),
             patch('admin_demo_app.views.Meta.objects') as meta_manager,
             patch('admin_demo_app.views.transaction.atomic'),
@@ -374,6 +410,7 @@ class AdminExportTemplateTests(SimpleTestCase):
             patch('admin_demo_app.views.messages.success') as success,
             patch('admin_demo_app.views.redirect', return_value='redirect'),
         ):
+            period_manager.filter.return_value.order_by.return_value.first.return_value = period
             meta_manager.create.side_effect = create_meta
             response = gestionar_meta_view(request)
 
@@ -382,6 +419,24 @@ class AdminExportTemplateTests(SimpleTestCase):
         self.assertEqual([copy.funcionario for copy in copies], [officials[1]])
         self.assertEqual(meta_manager.create.call_count, 1)
         self.assertIn('2 funcionarios', success.call_args.args[1])
+        self.assertEqual(meta_form_class.call_args.kwargs['instance'].periodo_id, period.pk)
+
+    def test_creating_meta_is_blocked_without_open_period(self):
+        request = RequestFactory().get('/administrador/metas/nueva/')
+        request.session = {'user_role': 'ADMIN', 'user_id': 1}
+
+        with (
+            patch('admin_demo_app.views._admin_access', return_value=None),
+            patch('admin_demo_app.views.Periodo.objects') as period_manager,
+            patch('admin_demo_app.views.messages.error') as error_message,
+            patch('admin_demo_app.views.redirect', return_value='redirect') as redirect,
+        ):
+            period_manager.filter.return_value.order_by.return_value.first.return_value = None
+            response = gestionar_meta_view(request)
+
+        self.assertEqual(response, 'redirect')
+        redirect.assert_called_once_with('admin_catalogos_view')
+        error_message.assert_called_once()
 
     def test_invalid_meta_does_not_report_success(self):
         form = Mock()
@@ -391,10 +446,12 @@ class AdminExportTemplateTests(SimpleTestCase):
 
         with (
             patch('admin_demo_app.views._admin_access', return_value=None),
+            patch('admin_demo_app.views.Periodo.objects') as period_manager,
             patch('admin_demo_app.views.MetaForm', return_value=form),
             patch('admin_demo_app.views.messages.success') as success,
             patch('admin_demo_app.views.render', return_value=object()),
         ):
+            period_manager.filter.return_value.order_by.return_value.first.return_value = Periodo(pk=1)
             gestionar_meta_view(request)
 
         success.assert_not_called()
@@ -414,12 +471,14 @@ class AdminExportTemplateTests(SimpleTestCase):
 
         with (
             patch('admin_demo_app.views._admin_access', return_value=None),
+            patch('admin_demo_app.views.Periodo.objects') as period_manager,
             patch('admin_demo_app.views.MetaForm', return_value=form),
             patch('admin_demo_app.views.get_object_or_404', return_value=SimpleNamespace(pk=1)),
             patch('admin_demo_app.views.transaction.atomic'),
             patch('admin_demo_app.views.messages.success') as success,
             self.assertRaisesRegex(RuntimeError, 'database unavailable'),
         ):
+            period_manager.filter.return_value.order_by.return_value.first.return_value = Periodo(pk=1)
             gestionar_meta_view(request)
 
         success.assert_not_called()

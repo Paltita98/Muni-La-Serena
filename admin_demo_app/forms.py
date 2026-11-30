@@ -184,7 +184,7 @@ class MetaForm(forms.ModelForm):
     class Meta:
         model = Meta
         fields = (
-            'item', 'cargo_mostrado', 'unidad_mostrada', 'funcionarios', 'periodo', 'valor_objetivo',
+            'item', 'cargo_mostrado', 'unidad_mostrada', 'funcionarios', 'valor_objetivo',
             'ponderador_pct', 'umbral_minimo_pct', 'maximo_computable_pct', 'vigente',
         )
         widgets = {'item': MetaItemSelect}
@@ -193,7 +193,6 @@ class MetaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['item'].queryset = ItemMedicion.objects.filter(estado='activo').select_related('cargo').order_by('nombre')
         self.fields['item'].help_text = 'El cargo y la unidad se heredan del ítem seleccionado.'
-        self.fields['periodo'].queryset = Periodo.objects.order_by('-fecha_inicio')
         self.fields['funcionarios'].help_text = (
             'Selecciona un funcionario para esta meta existente.'
             if self.instance.pk
@@ -214,16 +213,16 @@ class MetaForm(forms.ModelForm):
         cleaned_data = super().clean()
         item = cleaned_data.get('item')
         funcionarios = cleaned_data.get('funcionarios', [])
-        periodo = cleaned_data.get('periodo')
+        periodo_id = self.instance.periodo_id
         if self.instance.pk and len(funcionarios) > 1:
             self.add_error('funcionarios', 'Para editar una meta existente, selecciona un solo funcionario.')
         if item and any(funcionario.cargo_id != item.cargo_id for funcionario in funcionarios):
             self.add_error('funcionarios', 'Todos los funcionarios deben pertenecer al cargo del ítem seleccionado.')
-        if item and periodo:
+        if item and periodo_id:
             for funcionario in funcionarios:
                 duplicada = Meta.objects.filter(
                     item=item,
-                    periodo=periodo,
+                    periodo_id=periodo_id,
                     funcionario=funcionario,
                     vigente=True,
                 )
