@@ -3,6 +3,7 @@ Django settings for config project.
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -44,10 +45,15 @@ INSTALLED_APPS = [
     'main',
     'admin_demo_app',
     'funcionario_demo_app',
+    'rest_framework',
+    'rest_framework_simplejwt',
+    'drf_spectacular',
+    'api',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'api.middleware.ApiJsonErrorMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'main.middleware.ForceInitialPasswordChangeMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -153,4 +159,42 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'tu_correo_del_municipio@gmail.com')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', 'tu_contraseña_de_aplicacion')
 DEFAULT_FROM_EMAIL = f'Sistema Municipal <{EMAIL_HOST_USER}>'
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'api.authentication.UsuarioJWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'EXCEPTION_HANDLER': 'api.exceptions.api_exception_handler',
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {'anon': '30/hour'},
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+    'ROTATE_REFRESH_TOKENS': True,
+    'UPDATE_LAST_LOGIN': False,
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'API Sistema de Gestión de Resultados Municipal',
+    'DESCRIPTION': 'API autenticada para catálogos y registro de actividades.',
+    'VERSION': '1.0.0',
+    'COMPONENTS': {
+        'securitySchemes': {
+            'BearerAuth': {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT'},
+        },
+    },
+    'ENUM_NAME_OVERRIDES': {
+        'EstadoActividadEnum': 'admin_demo_app.models.Actividad.ESTADO_CHOICES',
+        'EstadoMantenedorEnum': 'admin_demo_app.models.ItemMedicion.ESTADO_CHOICES',
+    },
+    'SECURITY': [{'BearerAuth': []}],
+}
 

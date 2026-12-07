@@ -12,7 +12,10 @@ urlpatterns = [
     # Rutas de roles
     path('administrador/', include('admin_demo_app.urls')),
     path('funcionario/', include('funcionario_demo_app.urls')),
+    path('api/', include('api.urls')),
 ]
+
+handler500 = 'api.errors.server_error'
 
 # Servir archivos multimedia en modo local/debug
 if settings.DEBUG:

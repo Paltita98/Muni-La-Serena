@@ -81,6 +81,14 @@ class Usuario(models.Model):
     def __str__(self):
         return f"{self.nombres} {self.apellidos} ({self.identificador_inst})"
 
+    @property
+    def is_authenticated(self):
+        return True
+
+    @property
+    def is_active(self):
+        return self.estado == 'activo'
+
 
 class CodigoRecuperacion(models.Model):
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='codigos_recuperacion')
