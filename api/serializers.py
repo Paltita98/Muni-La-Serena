@@ -1,6 +1,8 @@
 import secrets
+from datetime import datetime, timezone as datetime_timezone
 
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
@@ -8,7 +10,10 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from admin_demo_app.forms import CatalogoTipoForm, ItemMedicionForm
-from admin_demo_app.models import Actividad, CatalogoTipo, Evidencia, ItemMedicion, Periodo, PersonaUsuaria
+from admin_demo_app.models import (
+    Actividad, CatalogoTipo, Evidencia, ItemMedicion, Periodo, PersonaUsuaria,
+    RevokedRefreshToken,
+)
 from funcionario_demo_app.forms import ActividadForm
 
 
@@ -34,7 +39,8 @@ class TokenObtainSerializer(serializers.Serializer):
         if not user.roles.exists():
             raise PermissionDenied('El usuario no tiene un rol habilitado para la API.')
 
-        refresh = RefreshToken.for_user(user)
+        refresh = RefreshToken()
+        refresh[api_settings.USER_ID_CLAIM] = str(user.pk)
         refresh['role'] = ','.join(user.roles.values_list('nombre', flat=True))
         refresh['name'] = f'{user.nombres} {user.apellidos}'.strip()
         return {'refresh': str(refresh), 'access': str(refresh.access_token)}
@@ -54,20 +60,28 @@ class UsuarioTokenRefreshSerializer(serializers.Serializer):
         try:
             refresh = RefreshToken(attrs['refresh'])
             user_id = refresh[api_settings.USER_ID_CLAIM]
-            user = Usuario.objects.get(pk=user_id, estado='activo')
+            old_jti = refresh['jti']
+            with transaction.atomic():
+                user = Usuario.objects.select_for_update().get(pk=user_id, estado='activo')
+                if RevokedRefreshToken.objects.filter(jti=old_jti).exists():
+                    raise InvalidToken('El refresh token ya fue utilizado o revocado.')
+                if user.debe_cambiar_password:
+                    raise InvalidToken('Debe cambiar su contraseña antes de renovar el token.')
+
+                data = {'access': str(refresh.access_token)}
+                if api_settings.ROTATE_REFRESH_TOKENS:
+                    if api_settings.BLACKLIST_AFTER_ROTATION:
+                        RevokedRefreshToken.objects.create(
+                            jti=old_jti,
+                            usuario=user,
+                            expira=datetime.fromtimestamp(refresh['exp'], tz=datetime_timezone.utc),
+                        )
+                    refresh.set_jti()
+                    refresh.set_exp()
+                    refresh.set_iat()
+                    data['refresh'] = str(refresh)
         except (KeyError, TypeError, ValueError, TokenError, Usuario.DoesNotExist) as error:
             raise InvalidToken('El refresh token no corresponde a un usuario activo.') from error
-        if user.debe_cambiar_password:
-            raise InvalidToken('Debe cambiar su contraseña antes de renovar el token.')
-
-        data = {'access': str(refresh.access_token)}
-        if api_settings.ROTATE_REFRESH_TOKENS:
-            if api_settings.BLACKLIST_AFTER_ROTATION:
-                refresh.blacklist()
-            refresh.set_jti()
-            refresh.set_exp()
-            refresh.set_iat()
-            data['refresh'] = str(refresh)
         return data
 
 

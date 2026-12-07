@@ -55,6 +55,11 @@ class ApiSecurityTests(TestCase):
         refreshed = self.client.post('/api/token/refresh/', {'refresh': tokens['refresh']}, format='json')
         self.assertEqual(refreshed.status_code, 200, refreshed.data)
         self.assertIn('access', refreshed.data)
+        self.assertIn('refresh', refreshed.data)
+        reused_refresh = self.client.post(
+            '/api/token/refresh/', {'refresh': tokens['refresh']}, format='json',
+        )
+        self.assertEqual(reused_refresh.status_code, 401)
 
     def test_activity_creation_uses_existing_form_rules_and_hides_contact_data(self):
         self._authenticate(self.funcionario)

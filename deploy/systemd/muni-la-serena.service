@@ -1,0 +1,19 @@
+[Unit]
+Description=Muni La Serena Django application
+After=network.target
+
+[Service]
+Type=simple
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/home/ec2-user/Muni-La-Serena
+Environment=DJANGO_SETTINGS_MODULE=config.settings
+ExecStart=/home/ec2-user/Muni-La-Serena/venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --access-logfile - --error-logfile -
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

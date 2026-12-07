@@ -32,6 +32,8 @@ class RelatedRecordConflict(APIException):
 class TokenObtainView(APIView):
     authentication_classes = []
     permission_classes = []
+    name = 'Obtener token JWT'
+    description = 'Ingresa tu correo institucional o identificador y contraseña para obtener los tokens de acceso y renovación.'
 
     @extend_schema(request=TokenObtainSerializer, responses={200: TokenPairSerializer})
     def post(self, request):

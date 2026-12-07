@@ -90,6 +90,19 @@ class Usuario(models.Model):
         return self.estado == 'activo'
 
 
+class RevokedRefreshToken(models.Model):
+    jti = models.CharField(max_length=255, unique=True)
+    usuario = models.ForeignKey(
+        Usuario, on_delete=models.CASCADE, related_name='refresh_tokens_revocados',
+    )
+    expira = models.DateTimeField(db_index=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Refresh token revocado'
+        verbose_name_plural = 'Refresh tokens revocados'
+
+
 class CodigoRecuperacion(models.Model):
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='codigos_recuperacion')
     codigo_hash = models.CharField(max_length=128)

@@ -1,0 +1,23 @@
+{% extends "rest_framework/base.html" %}
+{% load static %}
+
+{% block meta %}
+  {{ block.super }}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#8c1d18">
+{% endblock %}
+
+{% block title %}{% if name %}{{ name }} | {% endif %}API Municipal{% endblock %}
+
+{% block style %}
+  {{ block.super }}
+  <link rel="stylesheet" type="text/css" href="{% static 'css/api-browsable.css' %}">
+{% endblock %}
+
+{% block branding %}
+  <a class="navbar-brand" rel="nofollow" href="/api/docs/">
+    <span class="brand-mark" aria-hidden="true">LS</span>
+    <span>Municipalidad <strong>La Serena</strong></span>
+    <span class="brand-product">API</span>
+  </a>
+{% endblock %}
