@@ -522,7 +522,7 @@ class DelegadoMetaForm(MetaForm):
         self.instance._allow_cross_cargo = True
         officials = Usuario.objects.filter(delegacion=delegacion) if delegacion else Usuario.objects.none()
         self.fields['funcionarios'].queryset = officials.order_by('apellidos', 'nombres')
-        self.fields['funcionarios'].required = True
+        self.fields['funcionarios'].required = not self.instance.pk
         self.fields['funcionarios'].help_text = 'Selecciona uno o varios funcionarios de tu delegación.'
         for field_name, field in self.fields.items():
             if field_name != 'funcionarios':

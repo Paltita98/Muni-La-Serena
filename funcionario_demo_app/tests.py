@@ -360,6 +360,72 @@ class FlujoCompromisosTests(TestCase):
         self.assertEqual(compromiso.estado, 'realizado')
         self.assertEqual(CompromisoEstadoHistorial.objects.filter(compromiso=compromiso).count(), 4)
 
+    def test_delegate_verification_queue_only_shows_own_delegation(self):
+        local_evidence = Evidencia.objects.create(
+            actividad=self.actividad,
+            archivo=SimpleUploadedFile('local.pdf', b'local evidence'),
+            formato='pdf',
+            tamanio_bytes=14,
+            autor=self.funcionario,
+        )
+        Evidencia.objects.create(
+            actividad=self.actividad_ajena,
+            archivo=SimpleUploadedFile('other.pdf', b'other evidence'),
+            formato='pdf',
+            tamanio_bytes=14,
+            autor=self.otro_funcionario,
+        )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.get(reverse('delegado_verificar_view'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, local_evidence.actividad.codigo_evidencia)
+        self.assertNotContains(response, self.actividad_ajena.codigo_evidencia)
+
+    def test_delegate_cannot_validate_evidence_from_another_delegation(self):
+        other_evidence = Evidencia.objects.create(
+            actividad=self.actividad_ajena,
+            archivo=SimpleUploadedFile('other.pdf', b'other evidence'),
+            formato='pdf',
+            tamanio_bytes=14,
+            autor=self.otro_funcionario,
+        )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.post(reverse(
+            'delegado_validar_evidencia_view', args=[other_evidence.pk],
+        ), {'decision': 'aprobada', 'observacion': ''})
+
+        self.assertEqual(response.status_code, 404)
+        other_evidence.refresh_from_db()
+        self.assertEqual(other_evidence.estado, 'pendiente')
+
+    def test_delegate_can_approve_evidence_from_own_delegation(self):
+        evidence = Evidencia.objects.create(
+            actividad=self.actividad,
+            archivo=SimpleUploadedFile('local.pdf', b'local evidence'),
+            formato='pdf',
+            tamanio_bytes=14,
+            autor=self.funcionario,
+        )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.post(reverse(
+            'delegado_validar_evidencia_view', args=[evidence.pk],
+        ), {'decision': 'aprobada', 'observacion': ''})
+
+        evidence.refresh_from_db()
+        self.actividad.refresh_from_db()
+        self.assertRedirects(response, reverse('delegado_verificar_view'), fetch_redirect_response=False)
+        self.assertEqual(evidence.estado, 'aprobada')
+        self.assertEqual(self.actividad.estado, 'validada')
+        self.assertTrue(Validacion.objects.filter(
+            evidencia=evidence,
+            verificador=self.delegado,
+            decision='aprobada',
+        ).exists())
+
     def test_delegate_cannot_assign_commitment_to_staff_from_another_delegation(self):
         self.iniciar_sesion_rol('DELEGADO', self.delegado)
         response = self.client.post(reverse('delegado_compromiso_nuevo_view'), {
@@ -722,6 +788,39 @@ class FlujoCompromisosTests(TestCase):
         meta = Meta.objects.get(funcionario=self.funcionario, periodo=self.periodo)
         self.assertEqual(meta.autor, self.delegado)
         self.assertEqual(meta.item, self.actividad.item)
+
+    def test_editing_meta_keeps_assigned_staff_without_posted_selector(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        meta = Meta.objects.create(
+            item=self.actividad.item,
+            cargo=self.actividad.item.cargo,
+            funcionario=self.funcionario,
+            periodo=self.periodo,
+            valor_objetivo=10,
+            ponderador_pct=100,
+            autor=self.delegado,
+        )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+        edit_url = reverse('delegado_meta_editar_view', args=[meta.pk])
+
+        response = self.client.get(edit_url)
+        assigned_list = response.content.decode().split('data-official-list="assigned"', 1)[1].split('</ul>', 1)[0]
+        self.assertIn(f'data-official-id="{self.funcionario.pk}"', assigned_list)
+        self.assertIn('funcionario Prueba', assigned_list)
+
+        response = self.client.post(edit_url, {
+            'item': self.actividad.item.pk,
+            'valor_objetivo': '12',
+            'ponderador_pct': '100',
+            'umbral_minimo_pct': '80',
+            'maximo_computable_pct': '150',
+            'vigente': 'on',
+        })
+
+        self.assertRedirects(response, reverse('delegado_metas_view'))
+        meta.refresh_from_db()
+        self.assertEqual(meta.funcionario, self.funcionario)
+        self.assertEqual(meta.valor_objetivo, 12)
 
     def test_delegate_cannot_create_or_manage_meta_for_another_delegation(self):
         Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')

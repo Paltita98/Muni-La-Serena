@@ -205,7 +205,7 @@ class MetaForm(forms.ModelForm):
             officials = officials.filter(cargo_id=item.cargo_id)
         self.fields['funcionarios'].queryset = officials.order_by('apellidos', 'nombres')
         if self.instance.pk and self.instance.funcionario_id:
-            self.fields['funcionarios'].initial = [self.instance.funcionario_id]
+            self.fields['funcionarios'].initial = [str(self.instance.funcionario_id)]
         self.fields['cargo_mostrado'].initial = self.instance.item.cargo.nombre if self.instance.pk else ''
         self.fields['unidad_mostrada'].initial = self.instance.item.unidad if self.instance.pk else ''
 

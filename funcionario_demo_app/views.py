@@ -31,7 +31,12 @@ from admin_demo_app.models import (
     Usuario,
     Validacion,
 )
-from main.notifications import notificar, notificar_accion_funcionario, notificar_administradores
+from main.notifications import (
+    notificar,
+    notificar_accion_funcionario,
+    notificar_administradores,
+    notificar_asignados_meta,
+)
 
 from .forms import (
     AtencionSocialForm,
@@ -215,6 +220,49 @@ def delegado_actividades_view(request):
     })
 
 
+def delegado_verificar_view(request):
+    delegado = _delegado_actual(request)
+    if delegado is None:
+        return redirect('main:login_view')
+    delegacion = _delegacion_del_delegado(delegado)
+    evidencias = (
+        Evidencia.objects.filter(
+            estado='pendiente',
+            actividad__funcionario__delegacion=delegacion,
+        ).select_related('actividad', 'actividad__funcionario', 'actividad__item', 'autor')
+        .order_by('fecha_carga')
+        if delegacion else Evidencia.objects.none()
+    )
+    for evidencia in evidencias:
+        evidencia.es_imagen = _es_imagen_previsualizable(evidencia.archivo.name)
+        if evidencia.es_imagen:
+            evidencia.url_previsualizacion = reverse('evidencia_previsualizacion_view', args=[evidencia.pk])
+    return render(request, 'funcionario_demo_app/verificador_evidencias.html', {
+        'evidencias': evidencias,
+        'verificador': delegado,
+        'delegado': delegado,
+        'delegacion': delegacion,
+        'is_delegado': True,
+        'active_section': 'verificar',
+    })
+
+
+def delegado_validar_evidencia_view(request, evidencia_id):
+    delegado = _delegado_actual(request)
+    if delegado is None:
+        return redirect('main:login_view')
+    delegacion = _delegacion_del_delegado(delegado)
+    if delegacion is None:
+        return HttpResponseForbidden('No tienes una delegación asignada.')
+    return _procesar_validacion_evidencia(
+        request,
+        evidencia_id,
+        delegado,
+        reverse('delegado_verificar_view'),
+        delegacion=delegacion,
+    )
+
+
 def delegado_atenciones_view(request):
     delegado = _delegado_actual(request)
     if delegado is None:
@@ -320,7 +368,9 @@ def delegado_meta_view(request, meta_id=None):
         delegacion=delegacion,
     )
     if request.method == 'POST' and form.is_valid():
-        funcionarios = list(form.cleaned_data['funcionarios'])
+        funcionarios = list(form.cleaned_data.get('funcionarios') or [])
+        if meta and not funcionarios:
+            funcionarios = [meta.funcionario]
         metas_guardadas = []
         with transaction.atomic():
             meta_base = form.save(commit=False)
@@ -978,18 +1028,27 @@ def validar_evidencia_view(request, evidencia_id):
     verificador = _verificador_actual(request)
     if not verificador:
         return redirect('main:login_view')
+    return _procesar_validacion_evidencia(
+        request,
+        evidencia_id,
+        verificador,
+        reverse('verificador_evidencias_view'),
+    )
+
+
+def _procesar_validacion_evidencia(request, evidencia_id, verificador, success_url, delegacion=None):
     if request.method != 'POST':
-        return redirect('verificador_evidencias_view')
+        return redirect(success_url)
     form = VerificacionEvidenciaForm(request.POST)
     if not form.is_valid():
         messages.error(request, 'Para rechazar la evidencia debes escribir una descripción de lo que se debe corregir.')
-        return redirect('verificador_evidencias_view')
+        return redirect(success_url)
     with transaction.atomic():
-        evidencia = get_object_or_404(
-            Evidencia.objects.select_for_update().select_related('actividad'),
-            pk=evidencia_id,
-            estado='pendiente',
-        )
+        evidencias = Evidencia.objects.select_for_update().select_related('actividad')
+        filtros = {'pk': evidencia_id, 'estado': 'pendiente'}
+        if delegacion is not None:
+            filtros['actividad__funcionario__delegacion'] = delegacion
+        evidencia = get_object_or_404(evidencias, **filtros)
         decision = form.cleaned_data['decision']
         observacion = form.cleaned_data['observacion'].strip()
         Validacion.objects.create(
@@ -1036,7 +1095,7 @@ def validar_evidencia_view(request, evidencia_id):
             url='/administrador/panel/',
         )
     messages.success(request, mensaje)
-    return redirect('verificador_evidencias_view')
+    return redirect(success_url)
 
 
 def evidencia_archivo_view(request, evidencia_id):
