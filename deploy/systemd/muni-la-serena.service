@@ -14,6 +14,9 @@ RestartSec=5
 UMask=0027
 NoNewPrivileges=true
 PrivateTmp=true
+StateDirectory=muni-la-serena
+StateDirectoryMode=0750
+Environment=MEDIA_ROOT=/var/lib/muni-la-serena
 
 [Install]
 WantedBy=multi-user.target
