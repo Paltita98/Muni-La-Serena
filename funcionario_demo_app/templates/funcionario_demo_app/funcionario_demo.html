@@ -148,6 +148,26 @@
             </div>
         </main>
     </div>
+    <aside class="fixed bottom-4 right-4 z-40 w-[min(20rem,calc(100vw-2rem))] rounded-lg border border-amber-200 bg-white shadow-lg" aria-label="Felicitaciones recibidas">
+        <div class="flex items-center justify-between border-b border-amber-100 px-4 py-3">
+            <h2 class="text-sm font-bold text-gray-900">Mis felicitaciones</h2>
+            <span class="text-xs font-semibold text-amber-800">{{ felicitaciones|length }}/3 estrellas</span>
+        </div>
+        <div class="flex items-center justify-center gap-3 px-4 py-3">
+            {% for felicitacion in felicitaciones %}
+                <details class="relative">
+                    <summary class="cursor-pointer list-none text-3xl leading-none text-amber-500 hover:scale-110 focus:outline-none focus:ring-2 focus:ring-amber-400" aria-label="Ver felicitación {{ forloop.counter }}">★</summary>
+                    <div class="absolute bottom-11 right-0 z-50 w-64 rounded border border-gray-200 bg-white p-3 text-left shadow-xl">
+                        <p class="text-sm text-gray-800">{{ felicitacion.mensaje }}</p>
+                        <p class="mt-2 text-xs text-gray-500">{{ felicitacion.delegado.nombres }} {{ felicitacion.delegado.apellidos }} · {{ felicitacion.creada|date:'d/m/Y H:i' }}</p>
+                    </div>
+                </details>
+            {% endfor %}
+            {% if felicitaciones|length < 1 %}<span class="text-3xl leading-none text-gray-300" aria-label="Estrella pendiente">☆</span>{% endif %}
+            {% if felicitaciones|length < 2 %}<span class="text-3xl leading-none text-gray-300" aria-label="Estrella pendiente">☆</span>{% endif %}
+            {% if felicitaciones|length < 3 %}<span class="text-3xl leading-none text-gray-300" aria-label="Estrella pendiente">☆</span>{% endif %}
+        </div>
+    </aside>
     <script>
         const progressBar = document.getElementById('meta-progress-bar');
         const progressValue = Number(progressBar.dataset.progress);

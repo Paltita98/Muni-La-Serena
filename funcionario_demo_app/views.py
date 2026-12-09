@@ -25,6 +25,7 @@ from admin_demo_app.models import (
     CompromisoEstadoHistorial,
     Delegacion,
     Evidencia,
+    Felicitacion,
     Meta,
     OrganizacionJJVV,
     Periodo,
@@ -48,6 +49,7 @@ from .forms import (
     DelegadoCompromisoForm,
     DelegadoMetaForm,
     EvidenciaForm,
+    FelicitacionForm,
     VerificacionEvidenciaForm,
 )
 
@@ -63,11 +65,18 @@ def funcionario_demo_view(request):
     actividades = Actividad.objects.filter(funcionario=funcionario, periodo=periodo).order_by('-fecha_actividad') if funcionario and periodo else Actividad.objects.none()
     compromisos = Compromiso.objects.filter(responsable=funcionario, periodo=periodo).order_by('fecha_comprometida') if funcionario and periodo else Compromiso.objects.none()
     metricas = _calcular_metricas_funcionario(funcionario, periodo) if funcionario and periodo else None
+    felicitaciones = (
+        Felicitacion.objects.filter(funcionario=funcionario, periodo=periodo)
+        .select_related('delegado')[:3]
+        if periodo else Felicitacion.objects.none()
+    )
     return render(request, 'funcionario_demo_app/funcionario_demo.html', {
         'funcionario': funcionario,
+        'periodo_actual': periodo,
         'actividades_recientes': actividades[:5],
         'compromisos_proximos': compromisos[:5],
         'metricas': metricas,
+        'felicitaciones': felicitaciones,
     })
 
 
@@ -301,20 +310,79 @@ def delegado_equipo_view(request):
     if delegado is None:
         return redirect('main:login_view')
     delegacion = _delegacion_del_delegado(delegado)
-    equipo = (
-        Usuario.objects.filter(delegacion=delegacion, estado='activo')
-        .select_related('cargo')
-        .order_by('apellidos', 'nombres')
-        if delegacion else Usuario.objects.none()
-    )
+    periodo = _periodo_actual()
+    equipo = Usuario.objects.none()
+    if delegacion:
+        equipo = Usuario.objects.filter(delegacion=delegacion, estado='activo').select_related('cargo')
+        if periodo:
+            equipo = equipo.annotate(
+                felicitaciones_periodo=Count(
+                    'felicitaciones_recibidas',
+                    filter=Q(felicitaciones_recibidas__periodo=periodo),
+                ),
+            )
+        equipo = equipo.order_by('apellidos', 'nombres')
     return render(request, 'funcionario_demo_app/delegado_equipo.html', {
         'delegado': delegado,
         'delegacion': delegacion,
+        'periodo': periodo,
         'equipo': equipo,
         'active_section': 'equipo',
         'page_title': 'Equipo activo',
         'page_description': 'Personas activas asignadas a tu delegación.',
     })
+
+
+def delegado_enviar_felicitacion_view(request, funcionario_id):
+    delegado = _delegado_actual(request)
+    if delegado is None:
+        return redirect('main:login_view')
+    if request.method != 'POST':
+        return HttpResponseNotAllowed(['POST'])
+
+    delegacion = _delegacion_del_delegado(delegado)
+    periodo = _periodo_actual()
+    if delegacion is None or periodo is None:
+        messages.error(request, 'Se necesita una delegación y un período abierto para enviar felicitaciones.')
+        return redirect('delegado_equipo_view')
+
+    funcionario = get_object_or_404(
+        Usuario,
+        pk=funcionario_id,
+        delegacion=delegacion,
+        estado='activo',
+    )
+    form = FelicitacionForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, form.errors['mensaje'][0] if form.errors.get('mensaje') else 'Revisa el mensaje de felicitación.')
+        return redirect('delegado_equipo_view')
+
+    with transaction.atomic():
+        Usuario.objects.select_for_update().get(pk=funcionario.pk)
+        felicitaciones_count = Felicitacion.objects.filter(
+            funcionario=funcionario,
+            periodo=periodo,
+        ).count()
+        if felicitaciones_count >= 3:
+            messages.error(request, 'Este funcionario ya recibió las 3 felicitaciones permitidas para el período.')
+            return redirect('delegado_equipo_view')
+
+        felicitacion = Felicitacion.objects.create(
+            funcionario=funcionario,
+            delegado=delegado,
+            periodo=periodo,
+            mensaje=form.cleaned_data['mensaje'],
+        )
+        notificar(
+            funcionario.pk,
+            f'🎊🎊🎊 {delegado.nombres} te envió una felicitación: {felicitacion.mensaje}',
+            tipo='sistema',
+            url=reverse('funcionario_demo_view'),
+            actor_id=delegado.pk,
+        )
+
+    messages.success(request, f'Felicitación enviada a {funcionario.nombres}.')
+    return redirect('delegado_equipo_view')
 
 
 def delegado_metas_view(request):

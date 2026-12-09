@@ -271,6 +271,20 @@ class VerificacionEvidenciaForm(forms.Form):
         return cleaned_data
 
 
+class FelicitacionForm(forms.Form):
+    mensaje = forms.CharField(
+        label='Mensaje de felicitación',
+        max_length=500,
+        widget=forms.Textarea(attrs={'rows': 2, 'maxlength': 500}),
+    )
+
+    def clean_mensaje(self):
+        mensaje = self.cleaned_data['mensaje'].strip()
+        if not mensaje:
+            raise forms.ValidationError('Escribe el motivo de la felicitación.')
+        return mensaje
+
+
 class ActividadForm(forms.ModelForm):
     evidencia = ImageEvidenceField(required=False, label="Adjuntar imagen de evidencia")
     nuevo_rut = forms.CharField(label='RUT', max_length=12, required=False)

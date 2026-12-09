@@ -1,14 +1,33 @@
 {% extends 'funcionario_demo_app/delegado_seccion_base.html' %}
 {% block title %}{{ page_title }}{% endblock %}
 {% block section_content %}
+    {% for message in messages %}
+        <p class="rounded border px-4 py-3 text-sm {% if 'error' in message.tags %}border-red-200 bg-red-50 text-red-900{% else %}border-green-200 bg-green-50 text-green-900{% endif %}" role="status">{{ message }}</p>
+    {% endfor %}
     <p class="text-sm text-gray-500">{{ equipo|length }} integrante{{ equipo|length|pluralize:"s" }} activo{{ equipo|length|pluralize:"s" }} en la delegación.</p>
     <section class="overflow-hidden rounded-lg border border-gray-200 bg-white">
         <div class="divide-y divide-gray-100">
             {% for persona in equipo %}
-                <article class="flex items-center gap-4 px-5 py-4">
+                <article class="flex flex-wrap items-center gap-4 px-5 py-4">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-gray-700">{{ persona.nombres|first|upper }}{{ persona.apellidos|first|upper }}</div>
-                    <div class="min-w-0"><p class="font-semibold text-gray-900">{{ persona.nombres }} {{ persona.apellidos }}</p><p class="mt-1 text-sm text-gray-500">{{ persona.cargo|default:'Sin cargo asignado' }}</p></div>
-                    <span class="ml-auto text-xs font-medium text-teal-800">Activo</span>
+                    <div class="min-w-0 flex-1"><p class="font-semibold text-gray-900">{{ persona.nombres }} {{ persona.apellidos }}</p><p class="mt-1 text-sm text-gray-500">{{ persona.cargo|default:'Sin cargo asignado' }}</p></div>
+                    <span class="text-sm font-semibold text-amber-700" aria-label="Felicitaciones recibidas este período">★ {{ persona.felicitaciones_periodo|default:0 }}/3</span>
+                    {% if periodo and persona.felicitaciones_periodo|default:0 < 3 %}
+                        <details class="w-full sm:w-auto sm:ml-auto">
+                            <summary class="cursor-pointer text-sm font-semibold text-red-800 hover:underline">Enviar felicitaciones</summary>
+                            <form method="post" action="{% url 'delegado_enviar_felicitacion_view' persona.pk %}" class="mt-3 flex flex-col gap-2 sm:w-80">
+                                {% csrf_token %}
+                                <label for="felicitacion-{{ persona.pk }}" class="text-xs font-medium text-gray-700">Mensaje para {{ persona.nombres }}</label>
+                                <textarea id="felicitacion-{{ persona.pk }}" name="mensaje" rows="2" maxlength="500" required class="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-100" placeholder="¿Qué hizo para merecer esta estrella?"></textarea>
+                                <button type="submit" class="self-start rounded bg-red-800 px-3 py-2 text-sm font-semibold text-white hover:bg-red-900">Enviar ⭐</button>
+                            </form>
+                        </details>
+                    {% elif periodo %}
+                        <span class="text-xs font-medium text-gray-500 sm:ml-auto">Límite del período alcanzado</span>
+                    {% else %}
+                        <span class="text-xs font-medium text-gray-500 sm:ml-auto">Sin período abierto</span>
+                    {% endif %}
+                    <span class="text-xs font-medium text-teal-800">Activo</span>
                 </article>
             {% empty %}<p class="px-5 py-10 text-center text-gray-500">No hay integrantes activos en esta delegación.</p>{% endfor %}
         </div>

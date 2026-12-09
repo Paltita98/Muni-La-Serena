@@ -26,8 +26,10 @@ from admin_demo_app.models import (
     CompromisoEstadoHistorial,
     Delegacion,
     Evidencia,
+    Felicitacion,
     ItemMedicion,
     Meta,
+    Notificacion,
     OrganizacionJJVV,
     PersonaUsuaria,
     Periodo,
@@ -315,6 +317,107 @@ class FlujoCompromisosTests(TestCase):
         session['user_id'] = usuario.pk
         session.save()
         self.client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+    def test_delegate_sends_felicitation_and_notifies_staff_member(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+        team_response = self.client.get(reverse('delegado_equipo_view'))
+        self.assertContains(team_response, 'Enviar felicitaciones')
+        self.assertContains(team_response, '0/3')
+
+        response = self.client.post(reverse(
+            'delegado_enviar_felicitacion_view', args=[self.funcionario.pk],
+        ), {'mensaje': 'Apoyaste con dedicación a una familia del sector.'})
+
+        self.assertRedirects(response, reverse('delegado_equipo_view'))
+        felicitacion = Felicitacion.objects.get(funcionario=self.funcionario, periodo=self.periodo)
+        notificacion = Notificacion.objects.get(destinatario=self.funcionario)
+        self.assertEqual(felicitacion.delegado, self.delegado)
+        self.assertEqual(felicitacion.mensaje, 'Apoyaste con dedicación a una familia del sector.')
+        self.assertIn('🎊🎊🎊', notificacion.mensaje)
+        self.assertIn(felicitacion.mensaje, notificacion.mensaje)
+        self.assertEqual(notificacion.actor, self.delegado)
+
+    def test_delegate_cannot_send_more_than_three_felicitations_per_period(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        for index in range(3):
+            Felicitacion.objects.create(
+                funcionario=self.funcionario,
+                delegado=self.delegado,
+                periodo=self.periodo,
+                mensaje=f'Motivo {index + 1}',
+            )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.post(reverse(
+            'delegado_enviar_felicitacion_view', args=[self.funcionario.pk],
+        ), {'mensaje': 'Cuarto motivo'})
+
+        self.assertRedirects(response, reverse('delegado_equipo_view'))
+        self.assertEqual(Felicitacion.objects.filter(funcionario=self.funcionario, periodo=self.periodo).count(), 3)
+        self.assertFalse(Notificacion.objects.filter(destinatario=self.funcionario).exists())
+
+    def test_delegate_cannot_congratulate_staff_from_another_delegation(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.post(reverse(
+            'delegado_enviar_felicitacion_view', args=[self.otro_funcionario.pk],
+        ), {'mensaje': 'Felicitación fuera de mi delegación'})
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Felicitacion.objects.exists())
+
+    def test_felicitations_reset_when_the_measurement_period_changes(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        periodo_anterior = Periodo.objects.create(
+            fecha_inicio=date(2025, 1, 1),
+            fecha_termino=date(2025, 12, 31),
+            dias_computables=261,
+        )
+        for index in range(3):
+            Felicitacion.objects.create(
+                funcionario=self.funcionario,
+                delegado=self.delegado,
+                periodo=periodo_anterior,
+                mensaje=f'Felicitación anterior {index + 1}',
+            )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        team_response = self.client.get(reverse('delegado_equipo_view'))
+        self.assertContains(team_response, '0/3')
+        self.assertContains(team_response, 'Enviar felicitaciones')
+        response = self.client.post(reverse(
+            'delegado_enviar_felicitacion_view', args=[self.funcionario.pk],
+        ), {'mensaje': 'Nueva felicitación de este período'})
+
+        self.assertRedirects(response, reverse('delegado_equipo_view'))
+        self.assertEqual(Felicitacion.objects.filter(
+            funcionario=self.funcionario,
+            periodo=self.periodo,
+        ).count(), 1)
+
+        self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
+        dashboard_response = self.client.get(reverse('funcionario_demo_view'))
+        self.assertContains(dashboard_response, 'Nueva felicitación de este período')
+        self.assertNotContains(dashboard_response, 'Felicitación anterior')
+
+    def test_staff_dashboard_displays_received_felicitation_message(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        Felicitacion.objects.create(
+            funcionario=self.funcionario,
+            delegado=self.delegado,
+            periodo=self.periodo,
+            mensaje='Gracias por tu compromiso con la comunidad.',
+        )
+        self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
+
+        response = self.client.get(reverse('funcionario_demo_view'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Mis felicitaciones')
+        self.assertContains(response, 'Gracias por tu compromiso con la comunidad.')
+        self.assertContains(response, 'delegado Prueba')
 
     def test_delegate_assigns_staff_tracks_and_approves_commitment(self):
         self.iniciar_sesion_rol('DELEGADO', self.delegado)

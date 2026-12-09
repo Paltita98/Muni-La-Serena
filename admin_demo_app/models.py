@@ -578,6 +578,23 @@ class Notificacion(models.Model):
         indexes = [models.Index(fields=('destinatario', 'leida', 'creada'))]
 
 
+class Felicitacion(models.Model):
+    funcionario = models.ForeignKey(
+        Usuario, on_delete=models.CASCADE, related_name='felicitaciones_recibidas',
+    )
+    delegado = models.ForeignKey(
+        Usuario, on_delete=models.RESTRICT, related_name='felicitaciones_enviadas',
+    )
+    periodo = models.ForeignKey(Periodo, on_delete=models.CASCADE, related_name='felicitaciones')
+    mensaje = models.CharField(max_length=500)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Felicitación'
+        verbose_name_plural = 'Felicitaciones'
+        ordering = ('creada', 'pk')
+
+
 class Auditoria(models.Model):
     ACCION_CHOICES = [
         ('crear', 'Crear'), ('modificar', 'Modificar'), ('eliminar', 'Eliminar'),

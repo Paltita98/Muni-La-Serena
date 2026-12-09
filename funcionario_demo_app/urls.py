@@ -10,6 +10,7 @@ urlpatterns = [
     path('delegado/verificar/<int:evidencia_id>/', views.delegado_validar_evidencia_view, name='delegado_validar_evidencia_view'),
     path('delegado/atencion-social/', views.delegado_atenciones_view, name='delegado_atenciones_view'),
     path('delegado/equipo/', views.delegado_equipo_view, name='delegado_equipo_view'),
+    path('delegado/equipo/<int:funcionario_id>/felicitar/', views.delegado_enviar_felicitacion_view, name='delegado_enviar_felicitacion_view'),
     path('delegado/metas/', views.delegado_metas_view, name='delegado_metas_view'),
     path('delegado/metas/nueva/', views.delegado_meta_view, name='delegado_meta_nueva_view'),
     path('delegado/metas/<int:meta_id>/editar/', views.delegado_meta_view, name='delegado_meta_editar_view'),
