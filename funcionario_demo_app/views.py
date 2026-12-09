@@ -1,4 +1,5 @@
 import json
+import logging
 import secrets
 from datetime import date, timedelta
 from pathlib import PurePosixPath
@@ -49,6 +50,9 @@ from .forms import (
     EvidenciaForm,
     VerificacionEvidenciaForm,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def funcionario_demo_view(request):
@@ -967,24 +971,30 @@ def actividad_detalle_view(request, actividad_id):
         form = EvidenciaForm(request.POST, request.FILES)
         if form.is_valid():
             archivo = form.cleaned_data['archivo']
-            Evidencia.objects.create(
-                actividad=actividad,
-                archivo=archivo,
-                formato=archivo.name.rsplit('.', 1)[-1].lower()[:10],
-                tamanio_bytes=archivo.size,
-                autor=funcionario,
-                estado='pendiente',
-            )
-            actividad.estado = 'pendiente'
-            actividad.save(update_fields=['estado'])
-            notificar_accion_funcionario(
-                funcionario.pk,
-                f'Enviaste una evidencia para la actividad {actividad.codigo_evidencia}.',
-                reverse('mis_evidencias_view'),
-                tipo='evidencia',
-            )
-            messages.success(request, 'La evidencia fue incorporada correctamente.')
-            return redirect('actividad_detalle_view', actividad_id=actividad.id)
+            try:
+                with transaction.atomic():
+                    Evidencia.objects.create(
+                        actividad=actividad,
+                        archivo=archivo,
+                        formato=archivo.name.rsplit('.', 1)[-1].lower()[:10],
+                        tamanio_bytes=archivo.size,
+                        autor=funcionario,
+                        estado='pendiente',
+                    )
+                    actividad.estado = 'pendiente'
+                    actividad.save(update_fields=['estado'])
+            except OSError:
+                logger.exception('No se pudo guardar la evidencia de %s', actividad.codigo_evidencia)
+                form.add_error('archivo', 'No se pudo guardar la imagen. Intenta con otra imagen o contacta al administrador.')
+            else:
+                _notificar_accion_funcionario_segura(
+                    funcionario.pk,
+                    f'Enviaste una evidencia para la actividad {actividad.codigo_evidencia}.',
+                    reverse('mis_evidencias_view'),
+                    tipo='evidencia',
+                )
+                messages.success(request, 'La evidencia fue incorporada correctamente.')
+                return redirect('actividad_detalle_view', actividad_id=actividad.id)
     else:
         form = EvidenciaForm()
     evidencias = actividad.evidencias.select_related('autor').prefetch_related(Prefetch(
@@ -1180,43 +1190,55 @@ def registrar_actividad_view(request):
     if request.method == 'POST':
         form = ActividadForm(request.POST, request.FILES, funcionario=funcionario)
         if form.is_valid() and funcionario and _periodo_actual():
-            with transaction.atomic():
-                actividad = form.save(commit=False)
-                if not actividad.contacto_persona and actividad.contacto_nombre:
-                    actividad.contacto_persona = PersonaUsuaria.objects.filter(
-                        nombre__iexact=actividad.contacto_nombre.strip(),
-                        telefono=actividad.contacto_telefono or '',
-                    ).first()
-                    if not actividad.contacto_persona:
-                        actividad.contacto_persona = PersonaUsuaria.crear_con_referencia_incremental(
-                            nombre=actividad.contacto_nombre.strip(),
+            try:
+                with transaction.atomic():
+                    actividad = form.save(commit=False)
+                    if not actividad.contacto_persona and actividad.contacto_nombre:
+                        actividad.contacto_persona = PersonaUsuaria.objects.filter(
+                            nombre__iexact=actividad.contacto_nombre.strip(),
                             telefono=actividad.contacto_telefono or '',
+                        ).first()
+                        if not actividad.contacto_persona:
+                            actividad.contacto_persona = PersonaUsuaria.crear_con_referencia_incremental(
+                                nombre=actividad.contacto_nombre.strip(),
+                                telefono=actividad.contacto_telefono or '',
+                            )
+                    actividad.funcionario = funcionario
+                    actividad.periodo = _periodo_actual()
+                    actividad.codigo_evidencia = _generar_codigo()
+                    actividad.save()
+                    archivo = form.cleaned_data.get('evidencia')
+                    if archivo:
+                        Evidencia.objects.create(
+                            actividad=actividad,
+                            archivo=archivo,
+                            formato=archivo.name.rsplit('.', 1)[-1].lower()[:10],
+                            tamanio_bytes=archivo.size,
+                            autor=funcionario,
                         )
-                actividad.funcionario = funcionario
-                actividad.periodo = _periodo_actual()
-                actividad.codigo_evidencia = _generar_codigo()
-                actividad.save()
-                archivo = form.cleaned_data.get('evidencia')
-                if archivo:
-                    Evidencia.objects.create(
-                        actividad=actividad,
-                        archivo=archivo,
-                        formato=archivo.name.rsplit('.', 1)[-1].lower()[:10],
-                        tamanio_bytes=archivo.size,
-                        autor=funcionario,
-                    )
-            messages.success(request, f'Actividad {actividad.codigo_evidencia} registrada correctamente.')
-            notificar_accion_funcionario(
-                funcionario.pk,
-                f'Registraste la actividad {actividad.codigo_evidencia}'
-                f'{" con evidencia adjunta" if archivo else ""}.',
-                reverse('actividad_detalle_view', args=[actividad.pk]),
-                tipo='evidencia' if archivo else 'actividad',
-            )
-            return redirect('actividades_view')
+            except OSError:
+                logger.exception('No se pudo guardar la evidencia de una nueva actividad del funcionario %s', funcionario.pk)
+                form.add_error('evidencia', 'No se pudo guardar la imagen. Intenta con otra imagen o contacta al administrador.')
+            else:
+                messages.success(request, f'Actividad {actividad.codigo_evidencia} registrada correctamente.')
+                _notificar_accion_funcionario_segura(
+                    funcionario.pk,
+                    f'Registraste la actividad {actividad.codigo_evidencia}'
+                    f'{" con evidencia adjunta" if archivo else ""}.',
+                    reverse('actividad_detalle_view', args=[actividad.pk]),
+                    tipo='evidencia' if archivo else 'actividad',
+                )
+                return redirect('actividades_view')
     else:
         form = ActividadForm(funcionario=funcionario)
     return render(request, 'funcionario_demo_app/registrar_actividad.html', {'form': form})
+
+
+def _notificar_accion_funcionario_segura(funcionario_id, mensaje, url, tipo):
+    try:
+        notificar_accion_funcionario(funcionario_id, mensaje, url, tipo=tipo)
+    except Exception:
+        logger.exception('No se pudo enviar la notificación de la actividad del funcionario %s', funcionario_id)
 
 
 def nuevo_compromiso_view(request):

@@ -1,4 +1,5 @@
 import json
+import tempfile
 from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
@@ -683,6 +684,80 @@ class FlujoCompromisosTests(TestCase):
 
         response = self.client.post(url, {})
         self.assertEqual(response.status_code, 403)
+
+    def test_staff_upload_saves_image_and_queues_evidence_for_review(self):
+        image_buffer = BytesIO()
+        Image.new('RGB', (2, 2), 'red').save(image_buffer, format='PNG')
+        upload = SimpleUploadedFile(
+            'evidencia.png',
+            image_buffer.getvalue(),
+            content_type='image/png',
+        )
+        self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
+
+        with tempfile.TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
+            with patch(
+                'funcionario_demo_app.views.notificar_accion_funcionario',
+                side_effect=RuntimeError('notification unavailable'),
+            ):
+                response = self.client.post(
+                    reverse('actividad_detalle_view', args=[self.actividad.pk]),
+                    {'archivo': upload},
+                )
+
+            self.assertRedirects(
+                response,
+                reverse('actividad_detalle_view', args=[self.actividad.pk]),
+                fetch_redirect_response=False,
+            )
+            evidencia = Evidencia.objects.get(actividad=self.actividad)
+            self.assertEqual(evidencia.estado, 'pendiente')
+            self.assertTrue(evidencia.archivo.storage.exists(evidencia.archivo.name))
+
+    def test_staff_upload_reports_storage_error_without_server_error(self):
+        image_buffer = BytesIO()
+        Image.new('RGB', (2, 2), 'red').save(image_buffer, format='PNG')
+        upload = SimpleUploadedFile(
+            'evidencia.png',
+            image_buffer.getvalue(),
+            content_type='image/png',
+        )
+        self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
+
+        with patch.object(Evidencia.objects, 'create', side_effect=PermissionError('media directory is read-only')):
+            response = self.client.post(
+                reverse('actividad_detalle_view', args=[self.actividad.pk]),
+                {'archivo': upload},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No se pudo guardar la imagen')
+        self.assertFalse(Evidencia.objects.filter(actividad=self.actividad).exists())
+
+    def test_new_activity_rolls_back_if_attached_image_cannot_be_saved(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        image_buffer = BytesIO()
+        Image.new('RGB', (2, 2), 'red').save(image_buffer, format='PNG')
+        upload = SimpleUploadedFile(
+            'evidencia.png',
+            image_buffer.getvalue(),
+            content_type='image/png',
+        )
+        self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
+
+        with patch.object(Evidencia.objects, 'create', side_effect=PermissionError('media directory is read-only')):
+            response = self.client.post(reverse('registrar_actividad_view'), {
+                'fecha_actividad': '2026-12-10',
+                'item': self.actividad.item.pk,
+                'accion': 'Visita domiciliaria',
+                'descripcion': 'Actividad con evidencia',
+                'origen_tipo': 'personal',
+                'evidencia': upload,
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No se pudo guardar la imagen')
+        self.assertFalse(Actividad.objects.filter(descripcion='Actividad con evidencia').exists())
 
     def test_delegate_agenda_is_scoped_and_links_to_commitment_review(self):
         local_commitment = Compromiso.objects.create(
