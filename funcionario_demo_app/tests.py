@@ -128,11 +128,14 @@ class ActividadesTemplateTests(SimpleTestCase):
         self.assertIn('data-activity-person-picker', template)
         self.assertIn('data-activity-person-add', template)
 
-    def test_person_search_result_uses_description_instead_of_phone(self):
-        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'registrar_actividad.html'
+    def test_person_search_result_shows_only_name_and_rut(self):
+        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / '_persona_solicitante.html'
         template = template_path.read_text(encoding='utf-8')
 
-        self.assertIn('person.descripcion', template)
+        self.assertIn('person.nombre', template)
+        self.assertIn('person.rut', template)
+        self.assertNotIn('person.descripcion', template)
+        self.assertNotIn('person.referencia', template)
         self.assertNotIn('person.telefono', template)
 
     def test_activity_autocomplete_reads_search_url_from_picker(self):
@@ -148,6 +151,12 @@ class AtencionSocialFormTests(SimpleTestCase):
         form = AtencionSocialForm()
 
         self.assertNotIn('actividad', form.fields)
+
+    def test_attention_date_is_read_only(self):
+        field = AtencionSocialForm.base_fields['fecha']
+
+        self.assertTrue(field.disabled)
+        self.assertTrue(field.widget.attrs['readonly'])
 
 
 class AgendaTemplateTests(SimpleTestCase):
@@ -317,6 +326,39 @@ class FlujoCompromisosTests(TestCase):
         session['user_id'] = usuario.pk
         session.save()
         self.client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+    def test_social_attention_always_saves_today_even_if_post_contains_another_date(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        catalog_type = CatalogoTipo.objects.create(
+            categoria='atencion',
+            nombre='Orientación',
+            codigo='ORI-FECHA',
+        )
+        person = PersonaUsuaria.objects.create(
+            referencia_anonima='CASO-FECHA',
+            rut='12345678-5',
+            nombre='Iván Araus Bonilla',
+        )
+        self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
+
+        with patch('funcionario_demo_app.views.notificar_accion_funcionario'):
+            response = self.client.post(reverse('nueva_atencion_social_view'), {
+                'persona': person.pk,
+                'catalogo_tipo': catalog_type.pk,
+                'catalogo_subtipo': '',
+                'delegacion': self.delegacion.pk,
+                'descripcion': 'Orientación a la persona',
+                'orden_gestion': '1',
+                'fecha': '2020-01-01',
+                'resultado': 'Se entregó orientación',
+                'nuevo_rut': '',
+                'nuevo_nombre': '',
+                'nuevo_telefono': '',
+            })
+
+        self.assertRedirects(response, reverse('atenciones_sociales_view'))
+        atencion = AtencionSocial.objects.get(persona=person)
+        self.assertEqual(atencion.fecha, timezone.localdate())
 
     def test_delegate_sends_felicitation_and_notifies_staff_member(self):
         Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
@@ -1400,7 +1442,7 @@ class BuscarPersonasTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_search_returns_matching_person_contact(self):
+    def test_search_returns_only_name_and_rut(self):
         request = RequestFactory().get('/funcionario/personas/buscar/?q=Maria')
         persona = SimpleNamespace(
             pk=7,
@@ -1412,20 +1454,38 @@ class BuscarPersonasTests(SimpleTestCase):
         people_query = Mock()
         people_query.order_by.return_value = [persona]
         manager = Mock(filter=Mock(return_value=people_query))
-        directiva_query = Mock()
-        directiva_query.filter.return_value.distinct.return_value = []
-        directiva_manager = Mock(filter=Mock(return_value=directiva_query))
         with (
             patch('funcionario_demo_app.views._funcionario_actual', return_value=SimpleNamespace(pk=4)),
             patch.object(PersonaUsuaria, 'objects', manager),
-            patch.object(Usuario, 'objects', directiva_manager),
         ):
             response = buscar_personas_view(request)
 
         self.assertEqual(response.status_code, 200)
         results = json.loads(response.content)['results']
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['nombre'], 'María Pérez')
         self.assertEqual(results[0]['rut'], '19864005-0')
-        self.assertEqual(results[0]['telefono'], '+56912345678')
+        self.assertEqual(set(results[0]), {'id', 'nombre', 'rut'})
+
+    def test_search_deduplicates_people_with_rut_format_variants(self):
+        request = RequestFactory().get('/funcionario/personas/buscar/?q=Ivan')
+        people_query = Mock()
+        people_query.order_by.return_value = [
+            SimpleNamespace(pk=7, nombre='Ivan Araus Bonilla', rut='12.345.678-5'),
+            SimpleNamespace(pk=8, nombre='Ivan Araus Bonilla', rut='12345678-5'),
+        ]
+        manager = Mock(filter=Mock(return_value=people_query))
+
+        with (
+            patch('funcionario_demo_app.views._funcionario_actual', return_value=SimpleNamespace(pk=4)),
+            patch.object(PersonaUsuaria, 'objects', manager),
+        ):
+            response = buscar_personas_view(request)
+
+        self.assertEqual(response.status_code, 200)
+        results = json.loads(response.content)['results']
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['nombre'], 'Ivan Araus Bonilla')
 
 
 class AdminDemoTests(SimpleTestCase):

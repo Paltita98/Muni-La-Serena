@@ -877,67 +877,18 @@ def buscar_personas_view(request):
         Q(nombre__icontains=query)
         | Q(rut__icontains=query)
         | Q(referencia_anonima__icontains=query)
-    ).annotate(
-        actividades_count=Count('actividades', distinct=True),
-        atenciones_count=Count('atenciones', distinct=True),
-        compromisos_count=Count('compromisos', distinct=True),
-    ).prefetch_related(
-        Prefetch('organizaciones_presididas_como_persona'),
-        Prefetch('organizaciones_tesoreria_como_persona'),
-        Prefetch('organizaciones_secretaria_como_persona'),
-        Prefetch('actividades', queryset=Actividad.objects.order_by('-fecha_actividad')),
-        Prefetch(
-            'atenciones',
-            queryset=AtencionSocial.objects.select_related('catalogo_tipo', 'catalogo_subtipo').order_by('-fecha'),
-        ),
-        Prefetch('compromisos', queryset=Compromiso.objects.order_by('-fecha_registro')),
     ).order_by('nombre', 'rut')[:10]
 
-    resultados = []
+    resultados_por_identidad = {}
     for persona in personas:
-        descripciones = []
-        organizaciones = {}
-        for related_name, cargo in (
-            ('organizaciones_presididas_como_persona', 'Presidente'),
-            ('organizaciones_tesoreria_como_persona', 'Tesorero'),
-            ('organizaciones_secretaria_como_persona', 'Secretario'),
-        ):
-            for organizacion in getattr(persona, related_name).all():
-                organizaciones[organizacion.pk] = {
-                    'id': organizacion.pk,
-                    'nombre': organizacion.organizaciones,
-                }
-                descripciones.append(f'{cargo} de {organizacion.organizaciones}')
-        actividad = next(iter(persona.actividades.all()), None)
-        if actividad:
-            detalle_actividad = f'{actividad.accion}: {actividad.descripcion}'.strip(': ')
-            descripciones.append(f'Actividad: {detalle_actividad[:140]}')
-        atencion = next(iter(persona.atenciones.all()), None)
-        if atencion:
-            detalle_atencion = atencion.descripcion or atencion.resultado or ''
-            descripciones.append(f'Atención social: {atencion.catalogo_tipo.nombre} · {detalle_atencion}'.rstrip(' ·')[:160])
-        compromiso = next(iter(persona.compromisos.all()), None)
-        if compromiso and compromiso.observacion:
-            descripciones.append(f'Compromiso: {compromiso.observacion[:140]}')
-        if not descripciones:
-            registros = []
-            if persona.actividades_count:
-                registros.append(f'{persona.actividades_count} actividad(es)')
-            if persona.atenciones_count:
-                registros.append(f'{persona.atenciones_count} atención(es) social(es)')
-            if persona.compromisos_count:
-                registros.append(f'{persona.compromisos_count} compromiso(s)')
-            descripciones.extend(registros)
-        resultados.append({
+        rut = (persona.rut or '').strip().upper()
+        identidad = ''.join(caracter for caracter in rut if caracter.isalnum()) or (persona.nombre or '').strip().casefold()
+        resultados_por_identidad.setdefault(identidad or f'persona-{persona.pk}', {
             'id': persona.pk,
             'nombre': persona.nombre or 'Persona sin nombre',
-            'rut': persona.rut or '',
-            'referencia': persona.referencia_anonima,
-            'descripcion': ' · '.join(descripciones) or 'Sin descripción asociada',
-            'es_directiva': bool(organizaciones),
-            'organizaciones': list(organizaciones.values()),
+            'rut': rut,
         })
-    return JsonResponse({'results': resultados})
+    return JsonResponse({'results': list(resultados_por_identidad.values())})
 
 
 def agenda_colectiva_view(request):

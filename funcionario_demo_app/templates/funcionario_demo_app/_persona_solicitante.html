@@ -56,7 +56,7 @@
                     const button = document.createElement('button');
                     button.type = 'button';
                     button.className = 'block w-full rounded border border-gray-200 px-3 py-2 text-left text-sm hover:bg-gray-50';
-                    button.textContent = `${person.nombre} · ${person.rut || person.referencia} · ${person.descripcion || 'Sin descripción asociada'}`;
+                    button.textContent = `${person.nombre} · ${person.rut || 'Sin RUT'}`;
                     button.addEventListener('click', () => {
                         personField.value = person.id;
                         selected.textContent = `Seleccionada: ${button.textContent}`;

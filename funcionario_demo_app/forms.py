@@ -597,7 +597,8 @@ class AtencionSocialForm(PersonaSolicitanteFields, forms.Form):
     fecha = forms.DateField(
         label="Fecha de atención",
         initial=timezone.localdate,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        disabled=True,
+        widget=forms.DateInput(attrs={"type": "date", "readonly": True}),
     )
     resultado = forms.CharField(
         label="Resultado o acuerdos",
@@ -638,9 +639,7 @@ class AtencionSocialForm(PersonaSolicitanteFields, forms.Form):
             self.add_error("orden_gestion", "Esta persona ya tiene registrada esa gestión.")
         fecha_atencion = cleaned_data.get('fecha')
         if fecha_atencion:
-            hoy = timezone.localdate()
-            if fecha_atencion > hoy:
-                self.add_error('fecha', 'La fecha de atención no puede ser futura.')
+            cleaned_data['fecha'] = timezone.localdate()
         tipo = cleaned_data.get('catalogo_tipo')
         subtipo = cleaned_data.get('catalogo_subtipo')
         if subtipo and tipo and subtipo.padre_id != tipo.pk:

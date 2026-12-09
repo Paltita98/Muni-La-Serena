@@ -12,6 +12,7 @@ urlpatterns = [
     path('notificaciones/leer-todas/', views.marcar_todas_notificaciones_leidas, name='marcar_todas_notificaciones_leidas'),
     path('tubo/estado/', views.actualizar_estado_tubo_view, name='actualizar_estado_tubo_view'),
     path('panel-rol/', views.role_dashboard_view, name='role_dashboard_view'),
+    path('manual-usuario/', views.manual_usuario_view, name='manual_usuario_view'),
     path('organizaciones-comunitarias/panel/', views.organizaciones_comunitarias_dashboard_view, name='organizaciones_comunitarias_dashboard_view'),
     path('organizaciones-comunitarias/organizaciones/', views.organizaciones_jjvv_list_view, name='organizaciones_jjvv_list_view'),
     path('organizaciones-comunitarias/usuarios-directiva/buscar/', views.buscar_usuarios_directiva_view, name='buscar_usuarios_directiva_view'),

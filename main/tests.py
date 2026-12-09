@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 from django.contrib.auth.hashers import check_password, make_password
+from django.template import engines
 from django.test import RequestFactory, SimpleTestCase
 from django.utils import timezone
 
@@ -26,6 +27,7 @@ from .views import (
     login_view,
     logout_view,
     marcar_notificacion_leida,
+    manual_usuario_view,
     nueva_password,
     organizaciones_comunitarias_dashboard_view,
     primer_cambio_password,
@@ -196,6 +198,80 @@ class LoginViewTests(SimpleTestCase):
         response = self.client.get('/cerrar-sesion/')
 
         self.assertEqual(response.status_code, 405)
+
+
+class ManualUsuarioTests(SimpleTestCase):
+    def test_manual_is_selected_for_each_supported_role(self):
+        role_titles = {
+            'ADMIN': 'Administración',
+            'COORDINADOR': 'Coordinación',
+            'DELEGADO': 'Delegación',
+            'CONSULTA': 'Consulta',
+            'FUNCIONARIO': 'Funcionario',
+            'VERIFICADOR': 'Verificación',
+            'ORGANIZACIONES_COMUNITARIAS': 'Organizaciones comunitarias',
+        }
+
+        for role, expected_title in role_titles.items():
+            with self.subTest(role=role):
+                request = RequestFactory().get('/manual-usuario/')
+                request.session = LoginSession(user_role=role)
+
+                with patch('main.views.render', return_value='manual') as render:
+                    response = manual_usuario_view(request)
+
+                self.assertEqual(response, 'manual')
+                self.assertEqual(render.call_args.args[1], 'main/manual_usuario.html')
+                self.assertEqual(render.call_args.args[2]['title'], expected_title)
+                self.assertTrue(render.call_args.args[2]['sections'])
+
+    def test_manual_requires_a_supported_session_role(self):
+        request = RequestFactory().get('/manual-usuario/')
+        request.session = LoginSession(user_role='SIN_PERMISOS')
+
+        response = manual_usuario_view(request)
+
+        self.assertEqual(response.url, '/login/')
+
+    def test_manual_template_renders_section_instructions(self):
+        html = engines['django'].get_template('main/manual_usuario.html').render({
+            'title': 'Funcionario',
+            'intro': 'Guía del perfil funcionario.',
+            'sections': [
+                ('Mi tablero', 'Revisa tus indicadores.'),
+                ('Actividades', 'Consulta el período actual.'),
+            ],
+        })
+
+        self.assertIn('Manual de usuario', html)
+        self.assertIn('Mi tablero', html)
+        self.assertIn('Revisa tus indicadores.', html)
+        self.assertIn('Actividades', html)
+        self.assertIn('Consulta el período actual.', html)
+
+    def test_sidebar_templates_render_manual_link_for_each_role_family(self):
+        sidebar_roles = (
+            ('admin_demo_app/_admin_sidebar.html', 'ADMIN'),
+            ('admin_demo_app/_admin_sidebar.html', 'COORDINADOR'),
+            ('admin_demo_app/_admin_sidebar.html', 'DELEGADO'),
+            ('admin_demo_app/_admin_sidebar.html', 'CONSULTA'),
+            ('main/_sidebar_coordinador.html', 'COORDINADOR'),
+            ('main/_oroc_sidebar.html', 'ORGANIZACIONES_COMUNITARIAS'),
+            ('funcionario_demo_app/_delegado_sidebar.html', 'DELEGADO'),
+            ('funcionario_demo_app/_sidebar_rol.html', 'FUNCIONARIO'),
+            ('funcionario_demo_app/_sidebar_rol.html', 'VERIFICADOR'),
+        )
+        template_engine = engines['django']
+
+        for template_name, role in sidebar_roles:
+            with self.subTest(template=template_name, role=role):
+                html = template_engine.get_template(template_name).render({
+                    'request': SimpleNamespace(session={'user_role': role}),
+                    'delegacion': None,
+                })
+
+                self.assertIn('Manual de usuario', html)
+                self.assertIn('/manual-usuario/', html)
 
 
 class CoordinatorDashboardTests(SimpleTestCase):

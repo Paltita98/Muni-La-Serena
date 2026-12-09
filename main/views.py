@@ -168,6 +168,104 @@ def role_dashboard_view(request):
     return render(request, 'main/role_dashboard.html', {'role': role})
 
 
+def manual_usuario_view(request):
+    role = request.session.get('user_role')
+    manuals = {
+        'ADMIN': {
+            'title': 'Administración',
+            'intro': 'Desde aquí se configuran los datos principales del sistema y se revisa su funcionamiento.',
+            'sections': [
+                ('Panel de control', 'Revisa los indicadores generales, alertas y actividad reciente. Úsalo para saber qué requiere atención.'),
+                ('Delegaciones', 'Crea o actualiza delegaciones y revisa quiénes forman parte de cada una. Comprueba la asignación antes de guardar.'),
+                ('Roles', 'Administra los perfiles de acceso. Asigna solo el rol que cada persona necesita para realizar su trabajo.'),
+                ('Usuarios', 'Registra usuarios, actualiza sus datos y asigna cargo, delegación y acceso.'),
+                ('Personas atendidas', 'Busca y mantiene los datos de las personas registradas para evitar duplicados.'),
+                ('Ítems y metas', 'Configura qué actividades se medirán y cuáles son sus objetivos por período.'),
+                ('Períodos de medición', 'Define las fechas de medición. El período abierto determina qué metas y resultados se muestran como actuales.'),
+                ('Tipo de Atención', 'Administra las categorías principales disponibles al registrar una atención.'),
+                ('Sub Atención', 'Administra las opciones que detallan un tipo de atención.'),
+                ('Atenciones', 'Consulta las atenciones registradas y sus datos de seguimiento.'),
+                ('Auditoría', 'Revisa las acciones registradas en el sistema para seguimiento y control.'),
+            ],
+        },
+        'COORDINADOR': {
+            'title': 'Coordinación',
+            'intro': 'Este menú sirve para observar el funcionamiento general, revisar indicadores y coordinar mejoras.',
+            'sections': [
+                ('Resumen', 'Vuelve a la vista inicial del panel.'),
+                ('Supervisión transversal', 'Revisa casos y tareas que requieren seguimiento entre áreas o delegaciones.'),
+                ('Indicadores', 'Consulta los resultados agregados del período y detecta avances o atrasos.'),
+                ('Criterios por resolver', 'Revisa los asuntos pendientes de definición y registra o coordina su resolución según las opciones disponibles.'),
+                ('Coordinación de mejoras', 'Da seguimiento a propuestas de mejora y acuerdos entre equipos.'),
+                ('TUBO', 'Consulta ingresos y casos que requieren seguimiento, usando filtros para acotar la búsqueda.'),
+                ('Organizaciones comunitarias', 'Revisa la información relacionada con organizaciones y su trabajo municipal.'),
+                ('Personas atendidas', 'Busca y consulta registros de personas atendidas.'),
+            ],
+        },
+        'DELEGADO': {
+            'title': 'Delegación',
+            'intro': 'Este manual cubre el trabajo diario del delegado: revisar la delegación, apoyar al equipo y dar seguimiento a sus registros.',
+            'sections': [
+                ('TUBO Cartas', 'Registra y consulta cartas de la delegación. Completa folio, destinatario, asunto y fecha; guarda los cambios y revisa su estado.'),
+                ('Resumen', 'Muestra un panorama de actividades, compromisos, atenciones y equipo de tu delegación.'),
+                ('TUBO', 'Ordena y filtra casos de seguimiento de la delegación. Usa búsqueda, tipo, estado y fechas para encontrar un caso.'),
+                ('Actividades', 'Consulta las actividades registradas por el equipo. Abre una actividad para ver sus datos y evidencias.'),
+                ('Verificar', 'Revisa evidencias pendientes del equipo. Abre o descarga el archivo y luego aprueba o devuelve con una explicación clara.'),
+                ('Atención Social', 'Consulta las gestiones sociales del equipo y su información de seguimiento.'),
+                ('Agenda Colectiva', 'Registra compromisos de la delegación, asigna un responsable y revisa su estado hasta su cierre.'),
+                ('Metas', 'Asigna o edita metas del período para integrantes de tu delegación. Elige el ítem, funcionarios y objetivo; comprueba el período antes de guardar.'),
+                ('Equipo', 'Consulta a las personas activas de tu delegación. Para felicitar, abre “Enviar felicitaciones”, escribe el motivo y envía; hay hasta tres estrellas por funcionario en cada período.'),
+            ],
+        },
+        'CONSULTA': {
+            'title': 'Consulta',
+            'intro': 'Este perfil permite revisar información autorizada sin administrar los registros.',
+            'sections': [
+                ('Tableros autorizados', 'Abre las vistas disponibles para tu perfil y selecciona los filtros que necesites.'),
+                ('Informes', 'Consulta los reportes habilitados. Revisa el período y los filtros antes de comparar resultados.'),
+            ],
+        },
+        'FUNCIONARIO': {
+            'title': 'Funcionario',
+            'intro': 'Usa estas secciones para registrar tu trabajo, mantener tus gestiones al día y revisar tu avance.',
+            'sections': [
+                ('Mi tablero', 'Revisa tus indicadores del período, compromisos próximos y actividades recientes. Las estrellas muestran felicitaciones recibidas; pulsa una estrella para leer el motivo.'),
+                ('Actividades', 'Consulta las actividades del período actual. Abre una actividad para revisar su estado o adjuntar la evidencia solicitada.'),
+                ('Atención Social', 'Registra una atención con sus datos principales y consulta las gestiones que realizaste.'),
+                ('Agenda Colectiva', 'Revisa compromisos asignados y actualiza su avance según el trabajo realizado.'),
+                ('Mis Evidencias', 'Consulta los archivos que enviaste y el resultado de su revisión. Si solicitan correcciones, vuelve a la actividad y adjunta una nueva evidencia.'),
+            ],
+        },
+        'VERIFICADOR': {
+            'title': 'Verificación',
+            'intro': 'Tu tarea es revisar las evidencias enviadas y dejar una decisión clara para el funcionario.',
+            'sections': [
+                ('Bandeja de evidencias', 'Busca una actividad, revisa su archivo y elige Aprobar o Rechazar. Si rechazas, escribe qué debe corregirse. Guarda la decisión para avisar al funcionario.'),
+            ],
+        },
+        'ORGANIZACIONES_COMUNITARIAS': {
+            'title': 'Organizaciones comunitarias',
+            'intro': 'Este espacio ayuda a mantener el registro de organizaciones y consultar herramientas de apoyo municipal.',
+            'sections': [
+                ('Resumen', 'Consulta el panorama general de organizaciones registradas.'),
+                ('Registro OROC', 'Busca organizaciones y abre su ficha. Usa las acciones disponibles para crear, editar o eliminar un registro autorizado.'),
+                ('Asesoría y formación', 'Consulta la información disponible sobre apoyo y formación para organizaciones.'),
+                ('Trabajo territorial', 'Revisa contenidos y acciones vinculadas al trabajo en los territorios.'),
+                ('Convocatorias', 'Consulta convocatorias y talleres publicados.'),
+                ('Articulación municipal', 'Revisa información sobre coordinación entre organizaciones y áreas municipales.'),
+                ('Marco normativo', 'Consulta referencias normativas relacionadas con las organizaciones comunitarias.'),
+            ],
+        },
+    }
+    manual = manuals.get(role)
+    if not manual:
+        return redirect('main:login_view')
+    return render(request, 'main/manual_usuario.html', {
+        **manual,
+        'role': role,
+    })
+
+
 def organizaciones_comunitarias_dashboard_view(request):
     if request.session.get('user_role') != 'ORGANIZACIONES_COMUNITARIAS':
         return redirect('main:login_view')
