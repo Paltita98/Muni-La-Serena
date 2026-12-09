@@ -138,6 +138,13 @@ class ActividadesTemplateTests(SimpleTestCase):
         self.assertNotIn('person.referencia', template)
         self.assertNotIn('person.telefono', template)
 
+    def test_person_picker_ignores_out_of_order_search_responses(self):
+        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / '_persona_solicitante.html'
+        template = template_path.read_text(encoding='utf-8')
+
+        self.assertIn('let latestSearchId = 0;', template)
+        self.assertIn('if (searchId !== latestSearchId) return;', template)
+
     def test_activity_autocomplete_reads_search_url_from_picker(self):
         template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'registrar_actividad.html'
         template = template_path.read_text(encoding='utf-8')
@@ -157,6 +164,8 @@ class AtencionSocialFormTests(SimpleTestCase):
 
         self.assertTrue(field.disabled)
         self.assertTrue(field.widget.attrs['readonly'])
+        rendered = field.widget.render('fecha', date(2026, 12, 8))
+        self.assertIn('value="08/12/2026"', rendered)
 
 
 class AgendaTemplateTests(SimpleTestCase):
@@ -341,6 +350,12 @@ class FlujoCompromisosTests(TestCase):
         )
         self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
 
+        get_response = self.client.get(reverse('nueva_atencion_social_view'))
+        self.assertContains(
+            get_response,
+            f'value="{timezone.localdate().strftime("%d/%m/%Y")}"',
+        )
+
         with patch('funcionario_demo_app.views.notificar_accion_funcionario'):
             response = self.client.post(reverse('nueva_atencion_social_view'), {
                 'persona': person.pk,
@@ -359,6 +374,40 @@ class FlujoCompromisosTests(TestCase):
         self.assertRedirects(response, reverse('atenciones_sociales_view'))
         atencion = AtencionSocial.objects.get(persona=person)
         self.assertEqual(atencion.fecha, timezone.localdate())
+
+    def test_social_attention_reuses_person_with_same_rut_format_variant(self):
+        Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
+        catalog_type = CatalogoTipo.objects.create(
+            categoria='atencion',
+            nombre='Orientación',
+            codigo='ORI-RUT',
+        )
+        person = PersonaUsuaria.objects.create(
+            referencia_anonima='CASO-RUT',
+            rut='12345678-5',
+            nombre='Iván Araus Bonilla',
+        )
+        self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
+
+        with patch('funcionario_demo_app.views.notificar_accion_funcionario'):
+            response = self.client.post(reverse('nueva_atencion_social_view'), {
+                'persona': '',
+                'nuevo_rut': '12.345.678-5',
+                'nuevo_nombre': 'Ivan Araus Bonilla',
+                'nuevo_telefono': '999999999',
+                'catalogo_tipo': catalog_type.pk,
+                'catalogo_subtipo': '',
+                'delegacion': self.delegacion.pk,
+                'descripcion': 'Atención posterior a una búsqueda.',
+                'orden_gestion': '1',
+                'fecha': '01/01/2020',
+                'resultado': 'Orientación entregada',
+            })
+
+        self.assertRedirects(response, reverse('atenciones_sociales_view'))
+        self.assertEqual(PersonaUsuaria.objects.filter(rut='12345678-5').count(), 1)
+        atencion = AtencionSocial.objects.get(persona=person)
+        self.assertEqual(atencion.persona, person)
 
     def test_delegate_sends_felicitation_and_notifies_staff_member(self):
         Periodo.objects.filter(pk=self.periodo.pk).update(estado='abierto')
@@ -1383,6 +1432,23 @@ class AtencionesSocialesViewTests(SimpleTestCase):
         manager.create.assert_called_once_with(
             referencia_anonima='CASO-009', rut=None, nombre='', telefono='',
         )
+
+class PersonaUsuariaDeduplicationTests(TestCase):
+    def test_creation_reuses_existing_rut_even_when_punctuation_differs(self):
+        person = PersonaUsuaria.crear_con_referencia_incremental(
+            rut='12.345.678-5',
+            nombre='Iván Araus Bonilla',
+        )
+
+        reused = PersonaUsuaria.crear_con_referencia_incremental(
+            rut='12345678-5',
+            nombre='Ivan Araus Bonilla',
+            telefono='999999999',
+        )
+
+        self.assertEqual(reused.pk, person.pk)
+        self.assertEqual(PersonaUsuaria.objects.filter(rut='12345678-5').count(), 1)
+        self.assertEqual(reused.telefono, '999999999')
 
 
 class EvidenciasJsonTests(TestCase):

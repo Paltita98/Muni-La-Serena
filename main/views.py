@@ -352,8 +352,6 @@ def crear_usuario_directiva_view(request):
     telefono = request.POST.get('telefono', '').strip()
     if not nombre:
         return JsonResponse({'error': 'Ingresa el nombre de la persona.'}, status=400)
-    if rut and PersonaUsuaria.objects.filter(rut__iexact=rut).exists():
-        return JsonResponse({'error': 'Ya existe una persona con ese RUT. Búscala para seleccionarla.'}, status=400)
     if rut and len(rut) > 12:
         return JsonResponse({'error': 'El RUT no puede superar 12 caracteres.'}, status=400)
     persona = PersonaUsuaria.crear_con_referencia_incremental(

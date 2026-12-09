@@ -32,7 +32,12 @@ class PersonaUsuariaForm(forms.ModelForm):
 
     def clean_rut(self):
         rut = (self.cleaned_data.get('rut') or '').strip().replace('.', '').upper()
-        if rut and PersonaUsuaria.objects.exclude(pk=self.instance.pk).filter(rut__iexact=rut).exists():
+        rut_normalizado = PersonaUsuaria.normalizar_rut(rut)
+        duplicados = PersonaUsuaria.objects.exclude(pk=self.instance.pk).exclude(rut__isnull=True).exclude(rut='')
+        if rut_normalizado and any(
+            PersonaUsuaria.normalizar_rut(persona.rut) == rut_normalizado
+            for persona in duplicados
+        ):
             raise forms.ValidationError('Ya existe una persona registrada con este RUT.')
         return rut or None
 

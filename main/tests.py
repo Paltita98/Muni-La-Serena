@@ -271,6 +271,8 @@ class ManualUsuarioTests(SimpleTestCase):
                 })
 
                 self.assertIn('Manual de usuario', html)
+                self.assertIn('data-open-user-manual', html)
+                self.assertIn('data-user-manual-dialog', html)
                 self.assertIn('/manual-usuario/', html)
 
 

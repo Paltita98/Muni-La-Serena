@@ -333,9 +333,39 @@ class PersonaUsuaria(models.Model):
     telefono = models.CharField(max_length=20, blank=True)
     fecha_registro = models.DateTimeField(auto_now_add=True)
 
+    @staticmethod
+    def normalizar_rut(rut):
+        return ''.join(caracter for caracter in (rut or '').strip().upper() if caracter.isalnum())
+
+    @classmethod
+    def buscar_por_rut(cls, rut, *, bloquear=False):
+        rut_normalizado = cls.normalizar_rut(rut)
+        if not rut_normalizado:
+            return None
+        personas = cls.objects.exclude(rut__isnull=True).exclude(rut='')
+        if bloquear:
+            personas = personas.select_for_update()
+        return next(
+            (persona for persona in personas if cls.normalizar_rut(persona.rut) == rut_normalizado),
+            None,
+        )
+
     @classmethod
     def crear_con_referencia_incremental(cls, *, rut=None, nombre='', telefono=''):
         with transaction.atomic():
+            rut = (rut or '').strip().replace('.', '').replace(' ', '').upper() or None
+            persona_existente = cls.buscar_por_rut(rut, bloquear=True)
+            if persona_existente:
+                campos_actualizados = []
+                if not persona_existente.nombre and nombre:
+                    persona_existente.nombre = nombre.strip()
+                    campos_actualizados.append('nombre')
+                if not persona_existente.telefono and telefono:
+                    persona_existente.telefono = telefono.strip()
+                    campos_actualizados.append('telefono')
+                if campos_actualizados:
+                    persona_existente.save(update_fields=campos_actualizados)
+                return persona_existente
             mayor_correlativo = 0
             referencias = cls.objects.select_for_update().values_list('referencia_anonima', flat=True)
             for referencia in referencias:

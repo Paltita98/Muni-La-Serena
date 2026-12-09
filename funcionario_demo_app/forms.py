@@ -46,8 +46,13 @@ class PersonaSolicitanteFields:
                 validate_chilean_rut(rut)
             except forms.ValidationError as error:
                 self.add_error('nuevo_rut', error)
-            if PersonaUsuaria.objects.filter(rut=rut).exists():
-                self.add_error('nuevo_rut', 'Este RUT ya está registrado. Búscalo y selecciónalo.')
+            persona_existente = PersonaUsuaria.buscar_por_rut(rut)
+            if persona_existente:
+                cleaned_data['persona'] = persona_existente
+                cleaned_data['nuevo_rut'] = ''
+                cleaned_data['nuevo_nombre'] = ''
+                cleaned_data['nuevo_telefono'] = ''
+                return cleaned_data
         if not nombre:
             self.add_error('nuevo_nombre', 'Ingresa el nombre de la persona.')
         if not telefono:
@@ -362,6 +367,12 @@ class ActividadForm(forms.ModelForm):
         nuevo_rut = (cleaned_data.get('nuevo_rut') or '').strip().replace('.', '').upper()
         nuevo_nombre = (cleaned_data.get('nuevo_nombre') or '').strip()
         nuevo_telefono = (cleaned_data.get('nuevo_telefono') or '').strip()
+        if not persona and nuevo_rut:
+            persona = PersonaUsuaria.buscar_por_rut(nuevo_rut)
+            if persona:
+                cleaned_data['contacto_persona'] = persona
+                nuevo_nombre = persona.nombre or nuevo_nombre
+                nuevo_telefono = persona.telefono or nuevo_telefono
         if persona:
             cleaned_data['contacto_nombre'] = persona.nombre
             cleaned_data['contacto_telefono'] = persona.telefono
@@ -598,7 +609,11 @@ class AtencionSocialForm(PersonaSolicitanteFields, forms.Form):
         label="Fecha de atención",
         initial=timezone.localdate,
         disabled=True,
-        widget=forms.DateInput(attrs={"type": "date", "readonly": True}),
+        input_formats=['%d/%m/%Y'],
+        widget=forms.DateInput(
+            format='%d/%m/%Y',
+            attrs={"type": "text", "readonly": True, "placeholder": "dd/mm/yyyy"},
+        ),
     )
     resultado = forms.CharField(
         label="Resultado o acuerdos",
@@ -634,12 +649,18 @@ class AtencionSocialForm(PersonaSolicitanteFields, forms.Form):
     def clean(self):
         cleaned_data = super().clean()
         persona = cleaned_data.get('persona')
+        if not persona:
+            rut_ingresado = (cleaned_data.get('nuevo_rut') or '').strip()
+            persona = PersonaUsuaria.buscar_por_rut(rut_ingresado)
+            if persona:
+                cleaned_data['persona'] = persona
+                cleaned_data['nuevo_rut'] = ''
+                cleaned_data['nuevo_nombre'] = ''
+                cleaned_data['nuevo_telefono'] = ''
         orden = cleaned_data.get("orden_gestion")
         if persona and orden and AtencionSocial.objects.filter(persona=persona, orden_gestion=orden).exists():
             self.add_error("orden_gestion", "Esta persona ya tiene registrada esa gestión.")
-        fecha_atencion = cleaned_data.get('fecha')
-        if fecha_atencion:
-            cleaned_data['fecha'] = timezone.localdate()
+        cleaned_data['fecha'] = timezone.localdate()
         tipo = cleaned_data.get('catalogo_tipo')
         subtipo = cleaned_data.get('catalogo_subtipo')
         if subtipo and tipo and subtipo.padre_id != tipo.pk:

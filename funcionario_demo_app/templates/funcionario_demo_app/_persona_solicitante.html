@@ -40,10 +40,12 @@
         const personField = picker.querySelector('input[name="persona"]');
         const dialog = picker.querySelector('[data-persona-dialog]');
         const newFields = ['nuevo_rut', 'nuevo_nombre', 'nuevo_telefono'].map((name) => picker.querySelector(`[name="${name}"]`));
+        let latestSearchId = 0;
         if (dialog.dataset.showOnLoad === 'true') dialog.showModal();
 
         const clearResults = () => results.replaceChildren();
         query.addEventListener('input', async () => {
+            const searchId = ++latestSearchId;
             clearResults();
             if (query.value.trim().length < 2) return;
             try {
@@ -52,6 +54,7 @@
                 });
                 if (!response.ok) return;
                 const data = await response.json();
+                if (searchId !== latestSearchId) return;
                 data.results.forEach((person) => {
                     const button = document.createElement('button');
                     button.type = 'button';
@@ -73,7 +76,7 @@
                     results.appendChild(empty);
                 }
             } catch {
-                clearResults();
+                if (searchId === latestSearchId) clearResults();
             }
         });
 
