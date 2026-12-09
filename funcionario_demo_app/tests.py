@@ -957,6 +957,11 @@ class ImageEvidenceFieldTests(SimpleTestCase):
         Image.new('RGB', (1, 1), 'red').save(content, format='PNG')
         return SimpleUploadedFile(filename, content.getvalue(), content_type='image/png')
 
+    def jpeg_upload(self, filename='evidence.jpg'):
+        content = BytesIO()
+        Image.new('RGB', (1, 1), 'red').save(content, format='JPEG')
+        return SimpleUploadedFile(filename, content.getvalue(), content_type='image/jpeg')
+
     def test_accepts_valid_image_and_limits_browser_picker(self):
         form = EvidenciaForm()
 
@@ -965,6 +970,11 @@ class ImageEvidenceFieldTests(SimpleTestCase):
             form.fields['archivo'].widget.attrs['accept'],
             'image/jpeg,image/png,image/gif,image/webp,image/bmp',
         )
+
+    def test_accepts_valid_jpeg_evidence(self):
+        form = EvidenciaForm()
+
+        self.assertEqual(form.fields['archivo'].clean(self.jpeg_upload()).name, 'evidence.jpg')
 
     def test_rejects_pdf_and_word_even_when_renamed_as_image(self):
         field = ImageEvidenceField()
@@ -988,6 +998,7 @@ class ImageEvidenceFieldTests(SimpleTestCase):
 class FuncionarioListadoTests(SimpleTestCase):
     def test_activities_are_scoped_to_the_active_staff_member(self):
         funcionario = SimpleNamespace(pk=4)
+        periodo = SimpleNamespace(pk=12)
         actividad_query = Mock()
         actividad_query.select_related.return_value.order_by.return_value = []
         actividad_manager = Mock(filter=Mock(return_value=actividad_query))
@@ -996,13 +1007,34 @@ class FuncionarioListadoTests(SimpleTestCase):
 
         with (
             patch('funcionario_demo_app.views._funcionario_actual', return_value=funcionario),
+            patch('funcionario_demo_app.views._periodo_actual', return_value=periodo),
             patch.object(Actividad, 'objects', actividad_manager),
             patch('funcionario_demo_app.views.render', return_value=object()),
         ):
             response = actividades_view(request)
 
         self.assertIsNotNone(response)
-        actividad_manager.filter.assert_called_once_with(funcionario=funcionario)
+        actividad_manager.filter.assert_called_once_with(funcionario=funcionario, periodo=periodo)
+
+    def test_activities_are_empty_when_there_is_no_current_period(self):
+        funcionario = SimpleNamespace(pk=4)
+        actividad_manager = Mock()
+        none_query = actividad_manager.none.return_value
+        none_query.select_related.return_value.order_by.return_value = []
+        request = RequestFactory().get('/funcionario/actividades/')
+        request.session = {'user_role': 'FUNCIONARIO'}
+
+        with (
+            patch('funcionario_demo_app.views._funcionario_actual', return_value=funcionario),
+            patch('funcionario_demo_app.views._periodo_actual', return_value=None),
+            patch.object(Actividad, 'objects', actividad_manager),
+            patch('funcionario_demo_app.views.render', return_value=object()),
+        ):
+            response = actividades_view(request)
+
+        self.assertIsNotNone(response)
+        actividad_manager.none.assert_called_once_with()
+        actividad_manager.filter.assert_not_called()
 
     def test_collective_agenda_is_scoped_to_the_active_staff_member(self):
         funcionario = SimpleNamespace(pk=4)

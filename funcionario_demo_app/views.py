@@ -695,13 +695,17 @@ def _dias_habiles_transcurridos(fecha_inicio, fecha_termino, fecha_actual):
 def actividades_view(request):
     delegado = _delegado_actual(request)
     funcionario = _funcionario_actual(request)
+    periodo = _periodo_actual()
     if delegado:
         delegacion = _delegacion_del_delegado(delegado)
         actividades = Actividad.objects.filter(funcionario__delegacion=delegacion) if delegacion else Actividad.objects.none()
         panel_url = reverse('delegado_demo_view')
         is_delegado = True
     elif funcionario:
-        actividades = Actividad.objects.filter(funcionario=funcionario)
+        actividades = (
+            Actividad.objects.filter(funcionario=funcionario, periodo=periodo)
+            if periodo else Actividad.objects.none()
+        )
         panel_url = reverse('funcionario_demo_view')
         is_delegado = False
     else:
