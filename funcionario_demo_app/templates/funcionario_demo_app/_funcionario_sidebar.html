@@ -1,0 +1,25 @@
+{% load static %}
+<aside class="sidebar w-64 shrink-0 text-white flex flex-col">
+    <div class="h-16 flex items-center px-4 border-b border-white/15">
+        <img src="{% static 'images/la_serena.png' %}" alt="La Serena" class="brand-logo">
+    </div>
+    <nav class="flex-1 px-4 py-6 space-y-2">
+        <a href="{{ panel_url }}" class="flex items-center px-4 py-3 {% if active_section == 'panel' %}bg-white/10 text-white{% else %}text-slate-200 hover:bg-white/10{% endif %} rounded-lg transition">
+            <span>📊</span><span class="ml-3 font-medium">{% if is_delegado %}Panel Delegado{% else %}Mi Tablero{% endif %}</span>
+        </a>
+        <a href="{% url 'actividades_view' %}" class="flex items-center px-4 py-3 {% if active_section == 'actividades' %}bg-white/10 text-white{% else %}text-slate-200 hover:bg-white/10{% endif %} rounded-lg transition">
+            <span>📝</span><span class="ml-3 font-medium">Actividades</span>
+        </a>
+        <a href="{% url 'atenciones_sociales_view' %}" class="flex items-center px-4 py-3 {% if active_section == 'atenciones' %}bg-white/10 text-white{% else %}text-slate-200 hover:bg-white/10{% endif %} rounded-lg transition">
+            <span>🤝</span><span class="ml-3 font-medium">Atención Social</span>
+        </a>
+        <a href="{% url 'agenda_colectiva_view' %}" class="flex items-center px-4 py-3 {% if active_section == 'agenda' %}bg-white/10 text-white{% else %}text-slate-200 hover:bg-white/10{% endif %} rounded-lg transition">
+            <span>📅</span><span class="ml-3 font-medium">Agenda Colectiva</span>
+        </a>
+        <a href="{% url 'mis_evidencias_view' %}" class="flex items-center px-4 py-3 {% if active_section == 'evidencias' %}bg-white/10 text-white{% else %}text-slate-200 hover:bg-white/10{% endif %} rounded-lg transition">
+            <span>📎</span><span class="ml-3 font-medium">{% if is_delegado %}Evidencias de la delegación{% else %}Mis Evidencias{% endif %}</span>
+        </a>
+        {% if request.session.user_role == 'VERIFICADOR' %}<a href="{% url 'verificador_evidencias_view' %}" class="flex items-center px-4 py-3 text-white hover:bg-white/10 rounded-lg">Bandeja de evidencias</a>{% endif %}
+    </nav>
+    {% include 'main/_logout_button.html' %}
+</aside>

@@ -120,6 +120,32 @@ class ActividadesTemplateTests(SimpleTestCase):
         self.assertIn('<option value="validada">Validada</option>', template)
         self.assertIn("validada: { label: 'Validada', className: 'success' }", template)
 
+    def test_staff_pages_share_sidebar_and_place_create_actions_in_section_header(self):
+        templates_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app'
+        sidebar_include = "include 'funcionario_demo_app/_funcionario_sidebar.html'"
+        for template_name in (
+            'actividades.html',
+            'atenciones_sociales.html',
+            'agenda_colectiva.html',
+            'mis_evidencias.html',
+        ):
+            with self.subTest(template=template_name):
+                template = (templates_path / template_name).read_text(encoding='utf-8')
+                self.assertIn(sidebar_include, template)
+
+        action_templates = {
+            'actividades.html': 'registrar_actividad_view',
+            'atenciones_sociales.html': 'nueva_atencion_social_view',
+            'agenda_colectiva.html': 'nuevo_compromiso_view',
+        }
+        for template_name, action_url in action_templates.items():
+            with self.subTest(template=template_name):
+                template = (templates_path / template_name).read_text(encoding='utf-8')
+                section_header = template.split('<div class="section-header">', 1)[1].split('<div class="toolbar">', 1)[0]
+                top_header = template.split('<header', 1)[1].split('</header>', 1)[0]
+                self.assertIn(action_url, section_header)
+                self.assertNotIn(action_url, top_header)
+
     def test_activity_form_renders_person_picker_for_hidden_contact_name(self):
         template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'registrar_actividad.html'
         template = template_path.read_text(encoding='utf-8')

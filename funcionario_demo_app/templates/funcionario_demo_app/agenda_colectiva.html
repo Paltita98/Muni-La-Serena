@@ -10,26 +10,7 @@
 </head>
 <body class="page-shell">
     <div class="flex h-screen overflow-hidden">
-        <aside class="sidebar w-64 text-white flex flex-col">
-            <div class="h-16 flex items-center px-4 border-b border-white/15">
-                <img src="{% static 'images/la_serena.png' %}" alt="La Serena" class="brand-logo">
-            </div>
-            <nav class="flex-1 px-4 py-6 space-y-2">
-                <a href="{{ panel_url }}" class="flex items-center px-4 py-3 text-slate-200 hover:bg-white/10 rounded-lg transition">
-                    <span>📊</span><span class="ml-3 font-medium">{% if is_delegado %}Panel Delegado{% else %}Mi Tablero{% endif %}</span>
-                </a>
-                {% if is_delegado %}
-                    <a href="{% url 'actividades_view' %}" class="flex items-center px-4 py-3 text-slate-200 hover:bg-white/10 rounded-lg transition"><span>📝</span><span class="ml-3 font-medium">Actividades</span></a>
-                    <a href="{% url 'atenciones_sociales_view' %}" class="flex items-center px-4 py-3 text-slate-200 hover:bg-white/10 rounded-lg transition"><span>🤝</span><span class="ml-3 font-medium">Atención Social</span></a>
-                {% else %}
-                    <a href="{% url 'actividades_view' %}" class="flex items-center px-4 py-3 text-slate-200 hover:bg-white/10 rounded-lg transition"><span>📝</span><span class="ml-3 font-medium">Actividades</span></a>
-                    <a href="{% url 'atenciones_sociales_view' %}" class="flex items-center px-4 py-3 text-slate-200 hover:bg-white/10 rounded-lg transition"><span>🤝</span><span class="ml-3 font-medium">Atención Social</span></a>
-                    <a href="{% url 'mis_evidencias_view' %}" class="flex items-center px-4 py-3 text-slate-200 hover:bg-white/10 rounded-lg transition"><span>📎</span><span class="ml-3 font-medium">Mis Evidencias</span></a>
-                {% endif %}
-                <a href="{% url 'agenda_colectiva_view' %}" class="flex items-center px-4 py-3 bg-white/10 text-white rounded-lg"><span>📅</span><span class="ml-3 font-medium">Agenda Colectiva</span></a>
-            </nav>
-            {% include 'main/_logout_button.html' %}
-        </aside>
+        {% include 'funcionario_demo_app/_funcionario_sidebar.html' with active_section='agenda' %}
 
         <main class="flex-1 flex flex-col overflow-y-auto bg-gray-50">
             <header class="sticky top-0 z-10 h-16 bg-white shadow-sm flex justify-between items-center px-8">
@@ -38,11 +19,6 @@
                     <span class="absolute right-3 top-2 text-gray-400">🔍</span>
                 </div>
                 <div class="flex items-center space-x-6">
-                    {% if is_delegado %}
-                        <a href="{% url 'delegado_compromiso_nuevo_view' %}" class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition shadow-sm inline-flex items-center">+ Asignar Compromiso</a>
-                    {% else %}
-                        <a href="{% url 'nuevo_compromiso_view' %}" class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition shadow-sm inline-flex items-center">+ Nuevo Compromiso</a>
-                    {% endif %}
                     {% include 'main/_notification_bell.html' %}
                 </div>
             </header>
@@ -53,6 +29,11 @@
                         <h1>Agenda Colectiva</h1>
                         <p>Compromisos pendientes por cumplir y tareas aún no realizadas.</p>
                     </div>
+                    {% if is_delegado %}
+                        <a href="{% url 'delegado_compromiso_nuevo_view' %}" class="brand-button px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm inline-flex items-center">+ Asignar Compromiso</a>
+                    {% else %}
+                        <a href="{% url 'nuevo_compromiso_view' %}" class="brand-button px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm inline-flex items-center">+ Nuevo Compromiso</a>
+                    {% endif %}
                 </div>
 
                 <div class="toolbar">
