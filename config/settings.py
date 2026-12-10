@@ -22,7 +22,7 @@ DEBUG = False
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
-        'ALLOWED_HOSTS', '127.0.0.1,localhost,54.163.217.0',
+        'ALLOWED_HOSTS', '127.0.0.1,localhost,10.0.2.2,54.163.217.0',
     ).split(',')
     if host.strip()
 ]

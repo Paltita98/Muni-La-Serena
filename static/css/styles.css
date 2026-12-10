@@ -259,13 +259,6 @@ button:hover {
   color: var(--text-muted);
 }
 
-.section-action-button {
-  flex-shrink: 0;
-  justify-content: center;
-  white-space: normal;
-  text-align: center;
-}
-
 .toolbar {
   display: flex;
   justify-content: space-between;
@@ -751,16 +744,9 @@ button:hover {
   .page-shell > .flex.h-screen.overflow-hidden > main {
     width: 100%;
     min-width: 0;
-    max-width: 100%;
     height: auto;
     min-height: 0;
     overflow-y: visible;
-    overflow-x: clip;
-  }
-
-  .page-shell main > * {
-    min-width: 0;
-    max-width: 100%;
   }
 
   .page-shell main > header {
@@ -771,190 +757,23 @@ button:hover {
     padding: 0.75rem 1rem;
   }
 
-  body.page-shell > .flex.h-screen.overflow-hidden > main > header {
-    height: auto;
-    min-height: 0;
-    flex-shrink: 0;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    flex-wrap: nowrap;
-    gap: 0.625rem;
-    padding: 0.75rem 1rem;
-  }
-
   .page-shell main > header > div {
-    width: 100%;
-    max-width: none;
-  }
-
-  .page-shell main > header > .flex {
-    width: 100%;
+    min-width: 0;
     max-width: 100%;
-    justify-content: space-between;
   }
 
   .page-shell main > header .w-96 {
     width: 100%;
-    max-width: none;
+    max-width: 24rem;
   }
 
-  .page-shell main > header > .activities-header-search {
-    flex: 1 1 100%;
-  }
-
-  .page-shell main > header > .activities-header-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+  .page-shell main > header > .flex {
+    flex-wrap: wrap;
     gap: 0.5rem;
-  }
-
-  .page-shell main > header > .activities-header-actions > .brand-button {
-    width: 100%;
-    max-width: none;
-    justify-content: center;
-    white-space: normal;
-    text-align: center;
-  }
-
-  .page-shell main > header > .activities-header-actions > *,
-  .page-shell main .funcionario-dashboard-actions > * {
-    margin-left: 0 !important;
-  }
-
-  .page-shell main > header > .header-account-controls {
-    display: grid;
-    grid-template-areas:
-      "period notifications"
-      "user user";
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 0.75rem;
-    row-gap: 0.5rem;
-  }
-
-  .page-shell main > header > .header-account-controls > .header-period {
-    grid-area: period;
-    max-width: none;
-    border-right: 0;
-    padding-right: 0;
-  }
-
-  .page-shell main > header > .header-account-controls > details {
-    grid-area: notifications;
-    justify-self: end;
-  }
-
-  .page-shell main > header > .header-account-controls > .header-current-user {
-    grid-area: user;
-    width: 100%;
-    border-top: 1px solid #e5e7eb;
-    border-left: 0;
-    padding: 0.5rem 0 0;
-  }
-
-  .page-shell main > header > .delegate-header-account {
-    justify-content: space-between;
-    gap: 0.75rem;
-    border-top: 1px solid #e5e7eb;
-    border-left: 0;
-    padding: 0.5rem 0 0;
-  }
-
-  .page-shell main > header > .delegate-header-account > div:first-child {
-    text-align: left;
   }
 
   .page-shell main .p-8 {
     padding: 1rem;
-  }
-
-  .page-shell main .funcionario-dashboard-heading {
-    width: 100%;
-    min-width: 0;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.75rem;
-  }
-
-  .page-shell main .funcionario-dashboard-heading > div:first-child {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .page-shell main .funcionario-dashboard-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    width: 100%;
-    gap: 0.5rem;
-  }
-
-  .page-shell main .funcionario-dashboard-actions > a {
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    justify-content: center;
-    white-space: normal;
-    text-align: center;
-  }
-
-  .page-shell main .section-header {
-    width: 100%;
-    min-width: 0;
-    align-items: stretch;
-  }
-
-  .page-shell main .section-header > div,
-  .page-shell main .section-header h1,
-  .page-shell main .section-header p {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .page-shell main .toolbar > *,
-  .page-shell main .search-box,
-  .page-shell main .filter-select {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    flex-basis: 100%;
-  }
-
-  .page-shell main .list-header {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    padding: 0.9rem 1rem;
-  }
-
-  .page-shell main .list-header h2 {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .page-shell main .list-header .badge {
-    flex-shrink: 0;
-  }
-
-  .page-shell main .list-body {
-    padding: 0.75rem;
-  }
-
-  .page-shell main .activity-item {
-    width: 100%;
-    min-width: 0;
-    align-items: stretch;
-    overflow-wrap: anywhere;
-    padding: 0.85rem;
-  }
-
-  .page-shell main .activity-main {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .page-shell main .activity-actions {
-    justify-content: space-between;
   }
 
   .page-shell main form.grid-cols-4 {
@@ -977,10 +796,6 @@ button:hover {
   .activity-item {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .section-action-button {
-    width: 100%;
   }
 
   .activity-actions {

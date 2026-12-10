@@ -32,18 +32,20 @@
                 </a>
                 {% if request.session.user_role == 'VERIFICADOR' %}<a href="{% url 'verificador_evidencias_view' %}" class="flex items-center px-4 py-3 text-white hover:bg-white/10 rounded-lg">Bandeja de evidencias</a>{% endif %}
             </nav>
-            {% include 'main/_manual_usuario_control.html' %}
             {% include 'main/_logout_button.html' %}
         </aside>
 
         <main class="flex-1 flex flex-col overflow-y-auto bg-gray-50">
             <header class="sticky top-0 z-10 h-16 bg-white shadow-sm flex justify-between items-center px-8">
-                <div class="activities-header-search w-96 relative">
+                <div class="w-96 relative">
                     <input type="text" id="searchInput" placeholder="Buscar actividad o código..." class="w-full bg-gray-100 text-sm rounded-full pl-4 pr-10 py-2 focus:outline-none focus:ring-2 focus:ring-red-500">
                     <span class="absolute right-3 top-2 text-gray-400">🔍</span>
                 </div>
                 <div class="flex items-center space-x-6">
                     {% include 'main/_notification_bell.html' %}
+                    {% if not is_delegado %}
+                    <a href="{% url 'registrar_actividad_view' %}" class="brand-button px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm inline-flex items-center">+ Registrar Actividad</a>
+                    {% endif %}
                 </div>
             </header>
 
@@ -53,9 +55,6 @@
                         <h1>Actividades</h1>
                         <p>{% if is_delegado %}Actividades registradas por el equipo de tu delegación.{% else %}Historial, estado y seguimiento de tus actividades.{% endif %}</p>
                     </div>
-                    {% if not is_delegado %}
-                        <a href="{% url 'registrar_actividad_view' %}" class="brand-button section-action-button px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm inline-flex items-center">+ Registrar Actividad</a>
-                    {% endif %}
                 </div>
 
                 <div class="toolbar">

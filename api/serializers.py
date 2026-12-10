@@ -10,8 +10,11 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from admin_demo_app.forms import CatalogoTipoForm, ItemMedicionForm
+from pathlib import PurePosixPath
+
 from admin_demo_app.models import (
-    Actividad, CatalogoTipo, Evidencia, ItemMedicion, Periodo, PersonaUsuaria,
+    Actividad, CatalogoTipo, Compromiso, CompromisoEstadoHistorial, CompromisoEvidencia,
+    Delegacion, Evidencia, ItemMedicion, Notificacion, Periodo, PersonaUsuaria,
     RevokedRefreshToken,
 )
 from funcionario_demo_app.forms import ActividadForm
@@ -254,3 +257,297 @@ class ActividadPublicSerializer(serializers.ModelSerializer):
                 tamanio_bytes=archivo.size,
                 autor=request.user,
             )
+
+
+class UsuarioPerfilSerializer(serializers.Serializer):
+    id = serializers.IntegerField(source='pk')
+    identificador_inst = serializers.CharField()
+    nombres = serializers.CharField()
+    apellidos = serializers.CharField()
+    nombre_completo = serializers.SerializerMethodField()
+    email = serializers.EmailField()
+    roles = serializers.SerializerMethodField()
+    rol_principal = serializers.SerializerMethodField()
+    delegacion_id = serializers.IntegerField(allow_null=True)
+    delegacion_nombre = serializers.SerializerMethodField()
+
+    def get_nombre_completo(self, obj):
+        return f'{obj.nombres} {obj.apellidos}'.strip()
+
+    def get_roles(self, obj):
+        return list(obj.roles.values_list('nombre', flat=True))
+
+    def get_rol_principal(self, obj):
+        first = obj.roles.values_list('nombre', flat=True).first()
+        return first or 'Funcionario Territorial'
+
+    def get_delegacion_nombre(self, obj):
+        return obj.delegacion.nombre if obj.delegacion_id else ''
+
+
+class DelegacionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Delegacion
+        fields = ('id', 'nombre', 'codigo', 'comuna', 'estado')
+
+
+class CompromisoHistorialSerializer(serializers.ModelSerializer):
+    autor_nombre = serializers.SerializerMethodField()
+    estado_nuevo_label = serializers.CharField(source='get_estado_nuevo_display', read_only=True)
+    fecha_formateada = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CompromisoEstadoHistorial
+        fields = (
+            'id', 'estado_anterior', 'estado_nuevo', 'estado_nuevo_label',
+            'autor_nombre', 'observacion', 'fecha', 'fecha_formateada',
+        )
+
+    def get_autor_nombre(self, obj):
+        return f'{obj.autor.nombres} {obj.autor.apellidos}'.strip() if obj.autor_id else 'Sistema'
+
+    def get_fecha_formateada(self, obj):
+        return timezone.localtime(obj.fecha).strftime('%d/%m/%Y %H:%M')
+
+
+class CompromisoEvidenciaSerializer(serializers.ModelSerializer):
+    compromiso_folio = serializers.SerializerMethodField()
+    compromiso_titulo = serializers.SerializerMethodField()
+    archivo_nombre = serializers.SerializerMethodField()
+    archivo_url = serializers.SerializerMethodField()
+    autor_nombre = serializers.SerializerMethodField()
+    fecha_formateada = serializers.SerializerMethodField()
+    mover_a_revision = serializers.BooleanField(write_only=True, required=False, default=False)
+
+    class Meta:
+        model = CompromisoEvidencia
+        fields = (
+            'id', 'compromiso', 'compromiso_folio', 'compromiso_titulo',
+            'archivo', 'archivo_nombre', 'archivo_url', 'formato', 'tamanio_bytes',
+            'comentario', 'ubicacion', 'estado', 'autor_nombre',
+            'fecha_carga', 'fecha_formateada', 'mover_a_revision',
+        )
+        read_only_fields = (
+            'id', 'compromiso_folio', 'compromiso_titulo', 'archivo_nombre',
+            'archivo_url', 'formato', 'tamanio_bytes', 'estado', 'autor_nombre',
+            'fecha_carga', 'fecha_formateada',
+        )
+        extra_kwargs = {
+            'archivo': {'write_only': True, 'required': True},
+        }
+
+    def get_compromiso_folio(self, obj):
+        year = obj.compromiso.fecha_registro.year if obj.compromiso and obj.compromiso.fecha_registro else timezone.localdate().year
+        return f'SGR-{year}-{obj.compromiso_id:04d}'
+
+    def get_compromiso_titulo(self, obj):
+        obs = (obj.compromiso.observacion or '').strip()
+        return obs.splitlines()[0][:90] if obs else f'Compromiso con {obj.compromiso.solicitante_display}'
+
+    def get_archivo_nombre(self, obj):
+        return PurePosixPath(obj.archivo.name).name if obj.archivo else ''
+
+    def get_archivo_url(self, obj):
+        request = self.context.get('request')
+        rel = f'/api/evidencias/{obj.pk}/archivo/'
+        return request.build_absolute_uri(rel) if request else rel
+
+    def get_autor_nombre(self, obj):
+        return f'{obj.autor.nombres} {obj.autor.apellidos}'.strip() if obj.autor_id else 'Sistema'
+
+    def get_fecha_formateada(self, obj):
+        return timezone.localtime(obj.fecha_carga).strftime('%d/%m/%Y %H:%M')
+
+    def validate_archivo(self, value):
+        if value.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError('La fotografía no puede superar los 10 MB.')
+        ext = PurePosixPath(value.name).suffix.lower().lstrip('.')
+        if ext not in {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'pdf'}:
+            raise serializers.ValidationError('Formato no permitido. Usa JPG, PNG, WEBP o PDF.')
+        return value
+
+    @transaction.atomic
+    def create(self, validated_data):
+        from main.notifications import notificar_administradores
+
+        mover_a_revision = validated_data.pop('mover_a_revision', False)
+        archivo = validated_data['archivo']
+        compromiso = validated_data['compromiso']
+        user = self.context['request'].user
+
+        evidencia = CompromisoEvidencia.objects.create(
+            compromiso=compromiso,
+            archivo=archivo,
+            formato=PurePosixPath(archivo.name).suffix.lower().lstrip('.')[:10] or 'jpg',
+            tamanio_bytes=archivo.size,
+            comentario=(validated_data.get('comentario') or '').strip(),
+            ubicacion=(validated_data.get('ubicacion') or '').strip(),
+            autor=user,
+        )
+
+        if mover_a_revision and compromiso.estado not in {'revision', 'realizado'}:
+            estado_anterior = compromiso.estado
+            compromiso.estado = 'revision'
+            compromiso.save(update_fields=['estado'])
+            CompromisoEstadoHistorial.objects.create(
+                compromiso=compromiso,
+                estado_anterior=estado_anterior,
+                estado_nuevo='revision',
+                autor=user,
+                observacion=f'Evidencia adjuntada desde app móvil ({PurePosixPath(archivo.name).name}).',
+            )
+        else:
+            CompromisoEstadoHistorial.objects.create(
+                compromiso=compromiso,
+                estado_anterior=compromiso.estado,
+                estado_nuevo=compromiso.estado,
+                autor=user,
+                observacion=f'Evidencia fotográfica cargada ({PurePosixPath(archivo.name).name}).',
+            )
+
+        notificar_administradores(
+            user.pk,
+            f'{user.nombres} {user.apellidos} adjuntó evidencia al compromiso SGR-{compromiso.pk:04d}.',
+            tipo='evidencia',
+        )
+        return evidencia
+
+
+class CompromisoSerializer(serializers.ModelSerializer):
+    folio = serializers.SerializerMethodField()
+    titulo = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    rut_solicitante = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    delegacion_nombre = serializers.CharField(source='delegacion.nombre', read_only=True)
+    responsable_nombre = serializers.SerializerMethodField()
+    solicitante_nombre = serializers.CharField(source='solicitante_display', read_only=True)
+    solicitante_rut = serializers.SerializerMethodField()
+    estado_label = serializers.CharField(source='get_estado_display', read_only=True)
+    esta_vencido = serializers.SerializerMethodField()
+    evidencias_count = serializers.SerializerMethodField()
+    evidencias = CompromisoEvidenciaSerializer(many=True, read_only=True)
+    historial = CompromisoHistorialSerializer(source='historial_estados', many=True, read_only=True)
+
+    class Meta:
+        model = Compromiso
+        fields = (
+            'id', 'folio', 'titulo', 'delegacion', 'delegacion_nombre',
+            'solicitante', 'solicitante_nombre', 'rut_solicitante', 'solicitante_rut',
+            'territorio', 'area_apoyo', 'responsable', 'responsable_nombre',
+            'fecha_comprometida', 'estado', 'estado_label', 'esta_vencido',
+            'observacion', 'fecha_registro', 'evidencias_count', 'evidencias', 'historial',
+        )
+        read_only_fields = (
+            'id', 'folio', 'delegacion_nombre', 'responsable', 'responsable_nombre',
+            'solicitante_nombre', 'solicitante_rut', 'estado_label', 'esta_vencido',
+            'fecha_registro', 'evidencias_count', 'evidencias', 'historial',
+        )
+
+    def get_folio(self, obj):
+        year = obj.fecha_registro.year if obj.fecha_registro else timezone.localdate().year
+        return f'SGR-{year}-{obj.pk:04d}'
+
+    def get_responsable_nombre(self, obj):
+        return f'{obj.responsable.nombres} {obj.responsable.apellidos}'.strip() if obj.responsable_id else ''
+
+    def get_solicitante_rut(self, obj):
+        return obj.persona.rut if obj.persona_id and obj.persona.rut else ''
+
+    def get_esta_vencido(self, obj):
+        return bool(obj.estado != 'realizado' and obj.fecha_comprometida < timezone.localdate())
+
+    def get_evidencias_count(self, obj):
+        return obj.evidencias.count()
+
+    @transaction.atomic
+    def create(self, validated_data):
+        from main.notifications import notificar_administradores
+
+        titulo = (validated_data.pop('titulo', '') or '').strip()
+        rut_solicitante = (validated_data.pop('rut_solicitante', '') or '').strip()
+        observacion_raw = (validated_data.get('observacion') or '').strip()
+        if titulo and not observacion_raw.startswith(titulo):
+            validated_data['observacion'] = f'{titulo}\n{observacion_raw}'.strip() if observacion_raw else titulo
+
+        user = self.context['request'].user
+        periodo = Periodo.objects.filter(estado='abierto').order_by('-fecha_inicio').first()
+
+        persona = None
+        if rut_solicitante:
+            persona = PersonaUsuaria.crear_con_referencia_incremental(
+                rut=rut_solicitante,
+                nombre=validated_data.get('solicitante', ''),
+            )
+
+        compromiso = Compromiso.objects.create(
+            periodo=periodo,
+            delegacion=validated_data['delegacion'],
+            persona=persona,
+            solicitante=validated_data['solicitante'].strip(),
+            territorio=(validated_data.get('territorio') or validated_data['delegacion'].nombre).strip(),
+            responsable=user,
+            area_apoyo=(validated_data.get('area_apoyo') or '').strip() or None,
+            fecha_comprometida=validated_data['fecha_comprometida'],
+            estado=validated_data.get('estado', 'ingresado'),
+            observacion=(validated_data.get('observacion') or '')[:500],
+        )
+
+        CompromisoEstadoHistorial.objects.create(
+            compromiso=compromiso,
+            estado_anterior=None,
+            estado_nuevo=compromiso.estado,
+            autor=user,
+            observacion='Compromiso creado desde aplicación móvil SGR.',
+        )
+
+        notificar_administradores(
+            user.pk,
+            f'{user.nombres} {user.apellidos} creó el compromiso SGR-{compromiso.pk:04d} para {compromiso.solicitante}.',
+            tipo='compromiso',
+        )
+        return compromiso
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        from main.notifications import notificar_administradores
+
+        validated_data.pop('titulo', None)
+        validated_data.pop('rut_solicitante', None)
+        estado_anterior = instance.estado
+        nuevo_estado = validated_data.get('estado', instance.estado)
+        nota = (validated_data.get('observacion') or '').strip()
+        user = self.context['request'].user
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        if nuevo_estado != estado_anterior:
+            CompromisoEstadoHistorial.objects.create(
+                compromiso=instance,
+                estado_anterior=estado_anterior,
+                estado_nuevo=nuevo_estado,
+                autor=user,
+                observacion=f'Estado cambiado desde app móvil ({instance.get_estado_display()}).'
+                if not nota else nota[:500],
+            )
+            notificar_administradores(
+                user.pk,
+                f'Compromiso SGR-{instance.pk:04d} pasó a {instance.get_estado_display()}.',
+                tipo='compromiso',
+            )
+        return instance
+
+
+class NotificacionSerializer(serializers.ModelSerializer):
+    leida_bool = serializers.SerializerMethodField()
+    hora = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Notificacion
+        fields = ('id', 'tipo', 'mensaje', 'url', 'creada', 'hora', 'leida', 'leida_bool')
+
+    def get_leida_bool(self, obj):
+        return obj.leida is not None
+
+    def get_hora(self, obj):
+        return timezone.localtime(obj.creada).strftime('%d/%m %H:%M')

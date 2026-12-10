@@ -32,7 +32,6 @@
                 </a>
                 {% if request.session.user_role == 'VERIFICADOR' %}<a href="{% url 'verificador_evidencias_view' %}" class="flex items-center px-4 py-3 text-white hover:bg-white/10 rounded-lg">Bandeja de evidencias</a>{% endif %}
             </nav>
-            {% include 'main/_manual_usuario_control.html' %}
             {% include 'main/_logout_button.html' %}
         </aside>
 
@@ -44,6 +43,7 @@
                 </div>
                 <div class="flex items-center gap-4">
                     {% include 'main/_notification_bell.html' %}
+                    {% if not is_delegado %}<a href="{% url 'nueva_atencion_social_view' %}" class="brand-button px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm inline-flex items-center">+ Registrar Atención</a>{% endif %}
                 </div>
             </header>
 
@@ -53,9 +53,6 @@
                         <h1>Atención Social</h1>
                         <p>{% if is_delegado %}Atenciones sociales del equipo de tu delegación, identificadas por referencia anónima.{% else %}Historial de tus atenciones y gestiones registradas.{% endif %}</p>
                     </div>
-                    {% if not is_delegado %}
-                        <a href="{% url 'nueva_atencion_social_view' %}" class="brand-button section-action-button px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm inline-flex items-center">+ Registrar Atención</a>
-                    {% endif %}
                 </div>
 
                 <div class="toolbar">

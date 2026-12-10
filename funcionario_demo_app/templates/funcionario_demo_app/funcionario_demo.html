@@ -38,7 +38,6 @@
                     <a href="{% url 'verificador_evidencias_view' %}" class="flex items-center px-4 py-3 text-white hover:bg-white/10 rounded-lg">Bandeja de evidencias</a>
                 {% endif %}
             </nav>
-            {% include 'main/_manual_usuario_control.html' %}
             {% include 'main/_logout_button.html' %}
         </aside>
 
@@ -60,12 +59,12 @@
             <div class="p-8 space-y-6">
                 
                 <!-- HEADER & ACTIONS -->
-                <div class="funcionario-dashboard-heading flex justify-between items-end">
+                <div class="flex justify-between items-end">
                     <div>
                         <h1 class="text-2xl font-bold text-gray-900">Ficha Personal y Desempeño</h1>
                         <p class="text-sm text-gray-500 mt-1">Delegación: {{ funcionario.delegacion|default:"Sin delegación" }} | Cargo: {{ funcionario.cargo|default:"Sin cargo" }}</p>
                     </div>
-                    <div class="funcionario-dashboard-actions flex space-x-3">
+                    <div class="flex space-x-3">
                         <a href="{% url 'nueva_atencion_social_view' %}" class="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition shadow-sm inline-flex items-center">
                             🤝 Registrar Atención Social
                         </a>

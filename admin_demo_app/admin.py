@@ -13,7 +13,7 @@ from .models import (
     Compromiso,
     CompromisoEstadoHistorial,
     Delegacion,
-    Evidencia,
+    Evidencia, CompromisoEvidencia,
     Indicador,
     ItemMedicion,
     Meta,
@@ -179,3 +179,11 @@ class AuditoriaAdmin(admin.ModelAdmin):
     search_fields = ('entidad', 'usuario__nombres', 'usuario__apellidos')
     autocomplete_fields = ('usuario',)
     readonly_fields = ('fecha',)
+
+
+@admin.register(CompromisoEvidencia)
+class CompromisoEvidenciaAdmin(admin.ModelAdmin):
+    list_display = ('id', 'compromiso', 'formato', 'autor', 'estado', 'fecha_carga')
+    list_filter = ('estado', 'formato', 'fecha_carga')
+    search_fields = ('compromiso__solicitante', 'comentario', 'autor__nombres')
+    readonly_fields = ('fecha_carga',)

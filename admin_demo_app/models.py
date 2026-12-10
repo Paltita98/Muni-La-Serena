@@ -699,3 +699,34 @@ class OrganizacionJJVV(models.Model):
 
     def __str__(self):
         return self.organizaciones
+
+
+class CompromisoEvidencia(models.Model):
+    ESTADO_CHOICES = [
+        ('pendiente', 'Pendiente'),
+        ('aprobada', 'Aprobada'),
+        ('rechazada', 'Rechazada'),
+        ('en_correccion', 'En Corrección'),
+    ]
+
+    compromiso = models.ForeignKey(
+        Compromiso, on_delete=models.CASCADE, related_name='evidencias',
+    )
+    archivo = models.FileField(upload_to='evidencias/compromisos/%Y/%m/')
+    formato = models.CharField(max_length=10)
+    tamanio_bytes = models.PositiveIntegerField()
+    comentario = models.CharField(max_length=500, blank=True, default='')
+    ubicacion = models.CharField(max_length=150, blank=True, default='')
+    autor = models.ForeignKey(
+        Usuario, on_delete=models.RESTRICT, related_name='evidencias_compromisos',
+    )
+    fecha_carga = models.DateTimeField(auto_now_add=True)
+    estado = models.CharField(max_length=15, choices=ESTADO_CHOICES, default='pendiente')
+
+    class Meta:
+        verbose_name = 'Evidencia de Compromiso'
+        verbose_name_plural = 'Evidencias de Compromisos'
+        ordering = ('-fecha_carga',)
+
+    def __str__(self):
+        return f'Evidencia #{self.pk} - Compromiso {self.compromiso_id}'

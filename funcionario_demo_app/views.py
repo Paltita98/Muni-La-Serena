@@ -14,8 +14,6 @@ from django.http import FileResponse, Http404, HttpResponseForbidden, HttpRespon
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.dateparse import parse_date
-from django.utils import timezone
-from django.views.decorators.http import require_POST
 
 from main.backlog_filters import filter_by_local_dates
 from admin_demo_app.models import (
@@ -193,67 +191,16 @@ def delegado_cartas_view(request):
     if hasta:
         cartas = cartas.filter(fecha_emision__lte=hasta)
 
-    cartas = list(cartas.order_by('-fecha_emision', '-pk'))
-    carta_columns = [{
-        'key': estado,
-        'label': label,
-        'cartas': [carta for carta in cartas if carta.estado == estado],
-    } for estado, label in CartaDelegacion.ESTADO_CHOICES]
-
     return render(request, 'funcionario_demo_app/delegado_cartas.html', {
         'delegado': delegado,
         'delegacion': delegacion,
-        'carta_columns': carta_columns,
-        'cartas_total': len(cartas),
+        'cartas': cartas.order_by('-fecha_emision', '-pk'),
+        'cartas_total': cartas.count(),
         'carta_filters': filters,
         'carta_estado_choices': CartaDelegacion.ESTADO_CHOICES,
-        'cartas_view': 'tabla' if request.GET.get('vista') == 'tabla' else 'tablero',
         'active_section': 'cartas',
         'page_title': 'TUBO Cartas',
-        'page_description': 'Organiza las cartas de tu delegación por etapa del proceso.',
-    })
-
-
-@require_POST
-def delegado_actualizar_estado_carta_view(request):
-    delegado = _delegado_actual(request)
-    if delegado is None:
-        return JsonResponse({'error': 'No autorizado.'}, status=403)
-    delegacion = _delegacion_del_delegado(delegado)
-    if delegacion is None:
-        return JsonResponse({'error': 'No tienes una delegación asignada.'}, status=403)
-
-    carta_id = request.POST.get('id', '')
-    estado = request.POST.get('estado', '')
-    if not carta_id.isdigit() or estado not in dict(CartaDelegacion.ESTADO_CHOICES):
-        return JsonResponse({'error': 'Carta o estado inválido.'}, status=400)
-
-    carta = get_object_or_404(
-        CartaDelegacion,
-        pk=carta_id,
-        delegacion=delegacion,
-        registrada_por=delegado,
-    )
-    if estado in {'enviada', 'respondida'} and not carta.fecha_envio and timezone.localdate() < carta.fecha_emision:
-        return JsonResponse(
-            {'error': 'No puedes marcar la carta como enviada antes de su fecha de emisión.'},
-            status=400,
-        )
-    changed_fields = []
-    if carta.estado != estado:
-        carta.estado = estado
-        changed_fields.append('estado')
-    if estado in {'enviada', 'respondida'} and not carta.fecha_envio:
-        carta.fecha_envio = timezone.localdate()
-        changed_fields.append('fecha_envio')
-    if changed_fields:
-        carta.save(update_fields=changed_fields)
-
-    return JsonResponse({
-        'ok': True,
-        'estado': carta.estado,
-        'estado_display': carta.get_estado_display(),
-        'fecha_envio': carta.fecha_envio.strftime('%d/%m/%Y') if carta.fecha_envio else '',
+        'page_description': 'Tabla de cartas registradas por tu cuenta.',
     })
 
 

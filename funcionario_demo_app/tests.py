@@ -113,47 +113,6 @@ class MetricasFuncionarioTests(SimpleTestCase):
 
 
 class ActividadesTemplateTests(SimpleTestCase):
-    def test_staff_navigation_includes_user_manual_on_main_screens(self):
-        template_directory = Path(__file__).parent / 'templates' / 'funcionario_demo_app'
-
-        for template_name in (
-            'actividades.html',
-            'atenciones_sociales.html',
-            'agenda_colectiva.html',
-            'funcionario_demo.html',
-        ):
-            with self.subTest(template=template_name):
-                template = (template_directory / template_name).read_text(encoding='utf-8')
-                self.assertIn("include 'main/_manual_usuario_control.html'", template)
-
-    def test_evidence_page_keeps_staff_sidebar_controls(self):
-        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'mis_evidencias.html'
-        template = template_path.read_text(encoding='utf-8')
-
-        self.assertIn('aria-current="page"', template)
-        self.assertIn("include 'main/_manual_usuario_control.html'", template)
-        self.assertIn("include 'main/_logout_button.html'", template)
-        manual_control = (Path(__file__).parents[1] / 'main' / 'templates' / 'main' / '_manual_usuario_control.html').read_text(encoding='utf-8')
-        self.assertIn('data-open-user-manual', manual_control)
-        self.assertIn('sidebar-toggle.js', (Path(__file__).parents[1] / 'main' / 'templates' / 'main' / '_logout_button.html').read_text(encoding='utf-8'))
-
-    def test_create_actions_are_outside_global_header(self):
-        templates = {
-            'actividades.html': 'registrar_actividad_view',
-            'atenciones_sociales.html': 'nueva_atencion_social_view',
-            'agenda_colectiva.html': 'nuevo_compromiso_view',
-        }
-        template_directory = Path(__file__).parent / 'templates' / 'funcionario_demo_app'
-
-        for template_name, action_url in templates.items():
-            with self.subTest(template=template_name):
-                template = (template_directory / template_name).read_text(encoding='utf-8')
-                global_header = template.split('</header>', 1)[0]
-
-                self.assertNotIn(action_url, global_header)
-                self.assertIn('section-action-button', template)
-                self.assertGreater(template.index(action_url), template.index('class="section-header"'))
-
     def test_history_renders_validated_activities(self):
         template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'actividades.html'
         template = template_path.read_text(encoding='utf-8')
@@ -777,17 +736,6 @@ class FlujoCompromisosTests(TestCase):
         self.assertContains(response, reverse('delegado_compromisos_view'))
         self.assertContains(response, reverse('delegado_equipo_view'))
 
-    def test_delegate_dashboard_renders_mobile_header_structure(self):
-        self.iniciar_sesion_rol('DELEGADO', self.delegado)
-
-        response = self.client.get(reverse('delegado_demo_view'))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'delegate-page-header')
-        self.assertContains(response, 'delegate-header-account')
-        self.assertContains(response, self.delegacion.nombre)
-        self.assertContains(response, 'Período actual')
-
     def test_delegate_tube_and_filters_are_limited_to_own_delegation(self):
         Compromiso.objects.create(
             delegacion=self.delegacion,
@@ -888,108 +836,6 @@ class FlujoCompromisosTests(TestCase):
         filtered_response = self.client.get(reverse('delegado_cartas_view'), {'q': 'CENTRO-001'})
         self.assertContains(filtered_response, 'CENTRO-001')
         self.assertNotContains(filtered_response, 'CENTRO-FUNC-001')
-
-    def test_delegate_letters_support_board_and_table_views_with_form_states(self):
-        CartaDelegacion.objects.create(
-            delegacion=self.delegacion,
-            registrada_por=self.delegado,
-            folio='CENTRO-TAB-001',
-            destinatario='Destinatario de prueba',
-            asunto='Seguimiento de prueba',
-        )
-        self.iniciar_sesion_rol('DELEGADO', self.delegado)
-
-        board_response = self.client.get(reverse('delegado_cartas_view'))
-        self.assertEqual(board_response.status_code, 200)
-        self.assertEqual(board_response.context['cartas_view'], 'tablero')
-        self.assertEqual(
-            [column['key'] for column in board_response.context['carta_columns']],
-            ['pendiente', 'enviada', 'respondida', 'anulada'],
-        )
-        self.assertContains(board_response, 'data-carta-card')
-        self.assertContains(board_response, 'data-cartas-view="board"')
-
-        table_response = self.client.get(reverse('delegado_cartas_view'), {'vista': 'tabla'})
-        self.assertEqual(table_response.context['cartas_view'], 'tabla')
-        self.assertContains(table_response, 'data-cartas-layout="table" style=""')
-
-    def test_delegate_can_move_owned_letter_and_sent_state_sets_date(self):
-        carta = CartaDelegacion.objects.create(
-            delegacion=self.delegacion,
-            registrada_por=self.delegado,
-            folio='CENTRO-MOVE-001',
-            destinatario='Destinatario de prueba',
-            asunto='Carta para enviar',
-        )
-        self.iniciar_sesion_rol('DELEGADO', self.delegado)
-
-        response = self.client.post(reverse('delegado_actualizar_estado_carta_view'), {
-            'id': carta.pk,
-            'estado': 'enviada',
-        })
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()['estado'], 'enviada')
-        carta.refresh_from_db()
-        self.assertEqual(carta.estado, 'enviada')
-        self.assertEqual(carta.fecha_envio, timezone.localdate())
-
-    def test_delegate_cannot_move_letter_registered_by_another_user(self):
-        carta = CartaDelegacion.objects.create(
-            delegacion=self.delegacion,
-            registrada_por=self.funcionario,
-            folio='CENTRO-OTHER-001',
-            destinatario='Destinatario de prueba',
-            asunto='Carta de otro usuario',
-        )
-        self.iniciar_sesion_rol('DELEGADO', self.delegado)
-
-        response = self.client.post(reverse('delegado_actualizar_estado_carta_view'), {
-            'id': carta.pk,
-            'estado': 'anulada',
-        })
-
-        self.assertEqual(response.status_code, 404)
-        carta.refresh_from_db()
-        self.assertEqual(carta.estado, 'pendiente')
-
-    def test_delegate_cannot_mark_future_letter_as_sent(self):
-        carta = CartaDelegacion.objects.create(
-            delegacion=self.delegacion,
-            registrada_por=self.delegado,
-            folio='CENTRO-FUTURE-001',
-            fecha_emision=date(2027, 1, 1),
-            destinatario='Destinatario de prueba',
-            asunto='Carta futura',
-        )
-        self.iniciar_sesion_rol('DELEGADO', self.delegado)
-
-        response = self.client.post(reverse('delegado_actualizar_estado_carta_view'), {
-            'id': carta.pk,
-            'estado': 'enviada',
-        })
-
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('fecha de emisión', response.json()['error'])
-        carta.refresh_from_db()
-        self.assertEqual(carta.estado, 'pendiente')
-
-    def test_non_delegate_cannot_move_letter(self):
-        carta = CartaDelegacion.objects.create(
-            delegacion=self.delegacion,
-            registrada_por=self.delegado,
-            folio='CENTRO-ROLE-001',
-            destinatario='Destinatario de prueba',
-            asunto='Carta protegida',
-        )
-        self.iniciar_sesion_rol('FUNCIONARIO', self.funcionario)
-
-        response = self.client.post(reverse('delegado_actualizar_estado_carta_view'), {
-            'id': carta.pk,
-            'estado': 'anulada',
-        })
-
-        self.assertEqual(response.status_code, 403)
 
     def test_delegate_tube_includes_records_from_selected_local_date(self):
         registration_time = timezone.make_aware(datetime(2026, 10, 1, 0, 30))

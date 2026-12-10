@@ -1,4 +1,11 @@
+from pathlib import PurePosixPath
+
+from django.db.models import Q
 from django.db.models.deletion import ProtectedError, RestrictedError
+from django.http import FileResponse, Http404
+from django.utils import timezone
+from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework import status, viewsets
 from rest_framework.exceptions import APIException
 from rest_framework.response import Response
@@ -6,8 +13,14 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.views import TokenRefreshView
 from drf_spectacular.utils import extend_schema, extend_schema_view
 
-from admin_demo_app.models import Actividad, CatalogoTipo, ItemMedicion
-from .permissions import AdminOrActivityOwner, AdminWriteOrAuthenticatedRead, is_api_admin
+from admin_demo_app.models import (
+    Actividad, CatalogoTipo, Compromiso, CompromisoEvidencia,
+    Delegacion, ItemMedicion, Notificacion,
+)
+from .permissions import (
+    AdminOrActivityOwner, AdminWriteOrAuthenticatedRead, CompromisoAccessPermission,
+    is_api_admin, is_api_global_viewer, user_delegation_ids,
+)
 from .serializers import (
     ActividadAdminSerializer,
     ActividadPublicSerializer,
@@ -16,7 +29,12 @@ from .serializers import (
     ItemMedicionAdminSerializer,
     ItemMedicionPublicSerializer,
     TokenObtainSerializer,
+    CompromisoEvidenciaSerializer,
+    CompromisoSerializer,
+    DelegacionSerializer,
+    NotificacionSerializer,
     TokenPairSerializer,
+    UsuarioPerfilSerializer,
     UsuarioTokenRefreshSerializer,
 )
 from rest_framework.views import APIView
@@ -256,3 +274,122 @@ class ActividadViewSet(viewsets.ModelViewSet):
             raise RelatedRecordConflict(
                 'No se puede eliminar la actividad porque tiene registros relacionados.'
             ) from error
+
+
+class MeView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        summary='Perfil del usuario autenticado',
+        description='Devuelve los datos del usuario autenticado vía JWT (nombre, correo, roles y delegación).',
+        tags=['App Móvil'],
+        responses={200: UsuarioPerfilSerializer},
+    )
+    def get(self, request):
+        serializer = UsuarioPerfilSerializer(request.user)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class DelegacionViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Delegacion.objects.filter(estado='activa').order_by('nombre')
+    serializer_class = DelegacionSerializer
+    permission_classes = (IsAuthenticated,)
+
+
+class CompromisoViewSet(viewsets.ModelViewSet):
+    serializer_class = CompromisoSerializer
+    permission_classes = (IsAuthenticated, CompromisoAccessPermission)
+    queryset = Compromiso.objects.none()
+
+    def get_queryset(self):
+        qs = Compromiso.objects.select_related(
+            'delegacion', 'responsable', 'persona', 'periodo',
+        ).prefetch_related(
+            'evidencias__autor',
+            'historial_estados__autor',
+        ).order_by('-fecha_registro', '-pk')
+
+        user = self.request.user
+        if not is_api_global_viewer(user):
+            deleg_ids = user_delegation_ids(user)
+            qs = qs.filter(Q(responsable=user) | Q(delegacion_id__in=deleg_ids))
+
+        estado = self.request.query_params.get('estado')
+        if estado:
+            qs = qs.filter(estado=estado)
+
+        delegacion_id = self.request.query_params.get('delegacion')
+        if delegacion_id:
+            qs = qs.filter(delegacion_id=delegacion_id)
+
+        q = (self.request.query_params.get('q') or '').strip()
+        if q:
+            qs = qs.filter(
+                Q(solicitante__icontains=q)
+                | Q(observacion__icontains=q)
+                | Q(territorio__icontains=q)
+                | Q(delegacion__nombre__icontains=q)
+            )
+        return qs
+
+
+class EvidenciaMovilViewSet(viewsets.ModelViewSet):
+    serializer_class = CompromisoEvidenciaSerializer
+    permission_classes = (IsAuthenticated,)
+    parser_classes = (MultiPartParser, FormParser, JSONParser)
+    http_method_names = ['get', 'post', 'head', 'options']
+    queryset = CompromisoEvidencia.objects.none()
+
+    def get_queryset(self):
+        qs = CompromisoEvidencia.objects.select_related(
+            'compromiso', 'compromiso__delegacion', 'autor',
+        ).order_by('-fecha_carga')
+        user = self.request.user
+        if not is_api_global_viewer(user):
+            deleg_ids = user_delegation_ids(user)
+            qs = qs.filter(
+                Q(autor=user)
+                | Q(compromiso__responsable=user)
+                | Q(compromiso__delegacion_id__in=deleg_ids)
+            )
+        compromiso_id = self.request.query_params.get('compromiso')
+        if compromiso_id:
+            qs = qs.filter(compromiso_id=compromiso_id)
+        return qs
+
+    @action(detail=True, methods=['get'], url_path='archivo')
+    def archivo(self, request, pk=None):
+        evidencia = self.get_object()
+        if not evidencia.archivo:
+            raise Http404('Archivo no disponible.')
+        ext = PurePosixPath(evidencia.archivo.name).suffix.lower()
+        content_type = {
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.png': 'image/png',
+            '.webp': 'image/webp',
+            '.gif': 'image/gif',
+            '.bmp': 'image/bmp',
+            '.pdf': 'application/pdf',
+        }.get(ext, 'application/octet-stream')
+        try:
+            fh = evidencia.archivo.open('rb')
+        except FileNotFoundError as error:
+            raise Http404('El archivo físico no se encontró en el servidor.') from error
+        return FileResponse(fh, content_type=content_type)
+
+
+class NotificacionViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = NotificacionSerializer
+    permission_classes = (IsAuthenticated,)
+    queryset = Notificacion.objects.none()
+
+    def get_queryset(self):
+        return Notificacion.objects.filter(destinatario=self.request.user).order_by('-creada')[:50]
+
+    @action(detail=False, methods=['post'], url_path='marcar-leidas')
+    def marcar_leidas(self, request):
+        updated = Notificacion.objects.filter(
+            destinatario=request.user, leida__isnull=True,
+        ).update(leida=timezone.now())
+        return Response({'actualizadas': updated}, status=status.HTTP_200_OK)

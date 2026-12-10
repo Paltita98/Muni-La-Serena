@@ -5,7 +5,6 @@ urlpatterns = [
     # Panel y vistas del funcionario
     path('delegado/panel/', views.delegado_demo_view, name='delegado_demo_view'),
     path('delegado/cartas/', views.delegado_cartas_view, name='delegado_cartas_view'),
-    path('delegado/cartas/estado/', views.delegado_actualizar_estado_carta_view, name='delegado_actualizar_estado_carta_view'),
     path('delegado/actividades/', views.delegado_actividades_view, name='delegado_actividades_view'),
     path('delegado/verificar/', views.delegado_verificar_view, name='delegado_verificar_view'),
     path('delegado/verificar/<int:evidencia_id>/', views.delegado_validar_evidencia_view, name='delegado_validar_evidencia_view'),
