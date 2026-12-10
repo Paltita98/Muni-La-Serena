@@ -126,6 +126,17 @@ class ActividadesTemplateTests(SimpleTestCase):
                 template = (template_directory / template_name).read_text(encoding='utf-8')
                 self.assertIn("include 'main/_manual_usuario_control.html'", template)
 
+    def test_evidence_page_keeps_staff_sidebar_controls(self):
+        template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'mis_evidencias.html'
+        template = template_path.read_text(encoding='utf-8')
+
+        self.assertIn('aria-current="page"', template)
+        self.assertIn("include 'main/_manual_usuario_control.html'", template)
+        self.assertIn("include 'main/_logout_button.html'", template)
+        manual_control = (Path(__file__).parents[1] / 'main' / 'templates' / 'main' / '_manual_usuario_control.html').read_text(encoding='utf-8')
+        self.assertIn('data-open-user-manual', manual_control)
+        self.assertIn('sidebar-toggle.js', (Path(__file__).parents[1] / 'main' / 'templates' / 'main' / '_logout_button.html').read_text(encoding='utf-8'))
+
     def test_create_actions_are_outside_global_header(self):
         templates = {
             'actividades.html': 'registrar_actividad_view',
