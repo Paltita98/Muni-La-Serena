@@ -757,8 +757,7 @@ button:hover {
     padding: 0.75rem 1rem;
   }
 
-  body.page-shell > .flex.h-screen.overflow-hidden > main > header.delegate-page-header,
-  body.page-shell > .flex.h-screen.overflow-hidden > main > header.delegate-section-header {
+  body.page-shell > .flex.h-screen.overflow-hidden > main > header {
     height: auto;
     min-height: 0;
     flex-shrink: 0;
@@ -770,9 +769,54 @@ button:hover {
     padding: 0.75rem 1rem;
   }
 
-  body.page-shell > .flex.h-screen.overflow-hidden > main > header.delegate-page-header > .delegate-header-account {
+  .page-shell main > header > div {
     width: 100%;
     max-width: none;
+  }
+
+  .page-shell main > header > .flex {
+    width: 100%;
+    max-width: 100%;
+    justify-content: space-between;
+  }
+
+  .page-shell main > header .w-96 {
+    width: 100%;
+    max-width: none;
+  }
+
+  .page-shell main > header > .header-account-controls {
+    display: grid;
+    grid-template-areas:
+      "period notifications"
+      "user user";
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.75rem;
+    row-gap: 0.5rem;
+  }
+
+  .page-shell main > header > .header-account-controls > .header-period {
+    grid-area: period;
+    max-width: none;
+    border-right: 0;
+    padding-right: 0;
+  }
+
+  .page-shell main > header > .header-account-controls > details {
+    grid-area: notifications;
+    justify-self: end;
+  }
+
+  .page-shell main > header > .header-account-controls > .header-current-user {
+    grid-area: user;
+    width: 100%;
+    border-top: 1px solid #e5e7eb;
+    border-left: 0;
+    padding: 0.5rem 0 0;
+  }
+
+  .page-shell main > header > .delegate-header-account {
     justify-content: space-between;
     gap: 0.75rem;
     border-top: 1px solid #e5e7eb;
@@ -780,33 +824,8 @@ button:hover {
     padding: 0.5rem 0 0;
   }
 
-  body.page-shell > .flex.h-screen.overflow-hidden > main > header.delegate-page-header > .delegate-header-account > div:first-child {
+  .page-shell main > header > .delegate-header-account > div:first-child {
     text-align: left;
-  }
-
-  body.page-shell > .flex.h-screen.overflow-hidden > main > header.delegate-section-header > div:first-child {
-    width: 100%;
-  }
-
-  body.page-shell > .flex.h-screen.overflow-hidden > main > header.delegate-section-header > .flex {
-    width: 100%;
-    max-width: 100%;
-    justify-content: space-between;
-  }
-
-  .page-shell main > header > div {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .page-shell main > header .w-96 {
-    width: 100%;
-    max-width: 24rem;
-  }
-
-  .page-shell main > header > .flex {
-    flex-wrap: wrap;
-    gap: 0.5rem;
   }
 
   .page-shell main .p-8 {
