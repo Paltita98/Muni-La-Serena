@@ -858,10 +858,58 @@ class FlujoCompromisosTests(TestCase):
         self.assertNotContains(response, 'CENTRO-FUNC-001')
         self.assertNotContains(response, 'name="folio"')
         self.assertContains(response, 'TUBO Cartas')
+        self.assertContains(response, 'data-letter-layout="board"')
+        self.assertContains(response, 'data-letter-layout="table"')
+        self.assertContains(response, 'data-letter-view="board"')
+        self.assertContains(response, 'data-letter-column="pendiente"')
 
         filtered_response = self.client.get(reverse('delegado_cartas_view'), {'q': 'CENTRO-001'})
         self.assertContains(filtered_response, 'CENTRO-001')
         self.assertNotContains(filtered_response, 'CENTRO-FUNC-001')
+
+    def test_delegate_can_move_owned_letter_through_tube_states(self):
+        carta = CartaDelegacion.objects.create(
+            delegacion=self.delegacion,
+            registrada_por=self.delegado,
+            folio='CENTRO-TUBO-001',
+            fecha_emision=date(2026, 1, 1),
+            destinatario='Junta vecinal Centro',
+            asunto='Coordinación comunitaria',
+        )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.post(reverse('main:actualizar_estado_tubo_view'), {
+            'tipo': 'carta',
+            'id': carta.pk,
+            'estado': 'enviada',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        carta.refresh_from_db()
+        self.assertEqual(carta.estado, 'enviada')
+        self.assertEqual(carta.fecha_envio, timezone.localdate())
+        self.assertEqual(response.json()['estado'], 'enviada')
+
+    def test_delegate_cannot_move_letter_registered_by_another_user(self):
+        carta = CartaDelegacion.objects.create(
+            delegacion=self.delegacion,
+            registrada_por=self.funcionario,
+            folio='CENTRO-AJENA-001',
+            fecha_emision=date(2026, 1, 1),
+            destinatario='Junta vecinal Centro',
+            asunto='Carta de otro usuario',
+        )
+        self.iniciar_sesion_rol('DELEGADO', self.delegado)
+
+        response = self.client.post(reverse('main:actualizar_estado_tubo_view'), {
+            'tipo': 'carta',
+            'id': carta.pk,
+            'estado': 'anulada',
+        })
+
+        self.assertEqual(response.status_code, 404)
+        carta.refresh_from_db()
+        self.assertEqual(carta.estado, 'pendiente')
 
     def test_delegate_tube_includes_records_from_selected_local_date(self):
         registration_time = timezone.make_aware(datetime(2026, 10, 1, 0, 30))

@@ -22,6 +22,7 @@ from admin_demo_app.models import (
     Actividad,
     AtencionSocial,
     CodigoRecuperacion,
+    CartaDelegacion,
     Compromiso,
     CompromisoEstadoHistorial,
     Evidencia,
@@ -429,9 +430,16 @@ def actualizar_estado_tubo_view(request):
     case_type = request.POST.get('tipo', '')
     case_id = request.POST.get('id', '')
     new_status = request.POST.get('estado', '')
-    valid_statuses = {'ingresado', 'pendiente', 'en_proceso', 'realizado'}
+    valid_statuses = (
+        {value for value, _ in CartaDelegacion.ESTADO_CHOICES}
+        if case_type == 'carta'
+        else {'ingresado', 'pendiente', 'en_proceso', 'realizado'}
+    )
     if new_status not in valid_statuses or not case_id.isdigit():
         return JsonResponse({'error': 'Estado o caso inválido.'}, status=400)
+
+    if case_type == 'carta' and role != 'DELEGADO':
+        return JsonResponse({'error': 'Solo el delegado que registró la carta puede cambiar su estado.'}, status=403)
 
     delegation_id = None
     if role == 'DELEGADO':
@@ -485,9 +493,32 @@ def actualizar_estado_tubo_view(request):
         if atencion.resultado != target_result:
             atencion.resultado = target_result
             atencion.save(update_fields=['resultado'])
+    elif case_type == 'carta':
+        carta = get_object_or_404(
+            CartaDelegacion.objects.filter(
+                delegacion_id=delegation_id,
+                registrada_por_id=request.session.get('user_id'),
+            ),
+            pk=case_id,
+        )
+        if new_status in {'enviada', 'respondida'} and not carta.fecha_envio:
+            carta.fecha_envio = timezone.localdate()
+        elif new_status == 'pendiente':
+            carta.fecha_envio = None
+        if carta.fecha_envio and carta.fecha_envio < carta.fecha_emision:
+            return JsonResponse(
+                {'error': 'La fecha de envío no puede ser anterior a la fecha de emisión.'},
+                status=400,
+            )
+        carta.estado = new_status
+        carta.save(update_fields=['estado', 'fecha_envio'])
     else:
         return JsonResponse({'error': 'Tipo de caso inválido.'}, status=400)
-    return JsonResponse({'ok': True, 'estado': new_status})
+    return JsonResponse({
+        'ok': True,
+        'estado': new_status,
+        'fecha_envio': carta.fecha_envio.isoformat() if case_type == 'carta' and carta.fecha_envio else None,
+    })
 
 
 def _coordinator_dashboard(request):

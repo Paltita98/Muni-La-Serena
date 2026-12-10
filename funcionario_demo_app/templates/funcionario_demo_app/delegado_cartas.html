@@ -7,6 +7,13 @@
             <h2 class="mt-1 text-xl font-bold text-gray-950">Registro de cartas</h2>
             <p class="mt-1 text-sm text-gray-600">{{ delegacion.nombre|default:'Sin delegación asignada' }} · {{ cartas_total }} registro{{ cartas_total|pluralize:"s" }}</p>
         </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="inline-flex rounded border border-gray-300 bg-white p-1" role="group" aria-label="Cambiar presentación de cartas">
+                <button type="button" data-letter-view="board" aria-pressed="{% if carta_view == 'tabla' %}false{% else %}true{% endif %}" class="rounded px-3 py-1.5 text-sm font-semibold {% if carta_view == 'tabla' %}text-gray-700 hover:bg-gray-100{% else %}bg-red-800 text-white{% endif %}">Tablero</button>
+                <button type="button" data-letter-view="table" aria-pressed="{% if carta_view == 'tabla' %}true{% else %}false{% endif %}" class="rounded px-3 py-1.5 text-sm font-semibold {% if carta_view == 'tabla' %}bg-red-800 text-white{% else %}text-gray-700 hover:bg-gray-100{% endif %}">Tabla</button>
+            </div>
+            <button type="button" data-letter-export class="inline-flex items-center gap-2 rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"><span aria-hidden="true">↓</span> Exportar Excel</button>
+        </div>
     </div>
 
     {% if messages %}
@@ -16,6 +23,7 @@
     {% endif %}
 
     <form method="get" class="grid grid-cols-1 gap-3 border-y border-gray-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Filtros de cartas">
+        <input type="hidden" name="vista" value="{{ carta_view }}" data-letter-view-input>
         <label class="text-xs font-semibold text-gray-700 sm:col-span-2">Buscar
             <input type="search" name="q" value="{{ carta_filters.q }}" placeholder="Folio, destinatario, institución o asunto" class="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm font-normal focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-100">
         </label>
@@ -37,7 +45,34 @@
         </div>
     </form>
 
-    <div class="overflow-x-auto border-y border-gray-200 bg-white">
+    <div data-letter-layout="board" style="{% if carta_view == 'tabla' %}display: none;{% endif %}" class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+        {% for column in carta_columns %}
+            <section aria-label="{{ column.label }}: {{ column.entries|length }} cartas" class="min-w-0 overflow-hidden rounded border border-gray-200 {{ column.style }}">
+                <header class="flex items-center justify-between gap-2 border-b border-black/5 px-3 py-2.5">
+                    <h3 class="text-xs font-bold uppercase text-gray-800">{{ column.label }}</h3>
+                    <span data-letter-count class="rounded-full bg-white/70 px-2 py-0.5 text-xs font-semibold text-gray-700">{{ column.entries|length }}</span>
+                </header>
+                <div class="max-h-[65vh] min-h-24 space-y-2 overflow-y-auto p-2" data-letter-column="{{ column.key }}" data-letter-label="{{ column.label }}">
+                    {% for carta in column.entries %}
+                        <article draggable="true" data-letter-card data-letter-id="{{ carta.pk }}" data-letter-status="{{ carta.estado }}" class="cursor-grab rounded border border-white/80 bg-white p-3 text-left shadow-sm transition hover:border-gray-400 hover:shadow active:cursor-grabbing">
+                            <button type="button" data-letter-open class="w-full text-left focus:outline-none focus:ring-2 focus:ring-red-700">
+                                <span class="flex items-start justify-between gap-2"><span class="text-[11px] font-semibold uppercase text-gray-500">Folio {{ carta.folio }}</span><span data-letter-card-status class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold {% if carta.estado == 'pendiente' %}bg-amber-100 text-amber-900{% elif carta.estado == 'enviada' %}bg-sky-100 text-sky-900{% elif carta.estado == 'respondida' %}bg-emerald-100 text-emerald-900{% else %}bg-gray-100 text-gray-700{% endif %}">{{ column.label }}</span></span>
+                                <span class="mt-1 block text-sm font-semibold leading-5 text-gray-900">{{ carta.asunto|truncatechars:76 }}</span>
+                                <span class="mt-1 block text-xs text-gray-600">Destinatario: {{ carta.destinatario|truncatechars:42 }}</span>
+                                <span class="block text-xs text-gray-600">Institución: {{ carta.institucion|default:'-'|truncatechars:42 }}</span>
+                                <span class="mt-1 block text-xs text-gray-600">Emisión: {{ carta.fecha_emision|date:'d/m/Y' }} · Envío: {{ carta.fecha_envio|date:'d/m/Y'|default:'-' }}</span>
+                            </button>
+                            <span class="sr-only" data-letter-details data-folio="{{ carta.folio }}" data-recipient="{{ carta.destinatario }}" data-institution="{{ carta.institucion|default:'-' }}" data-subject="{{ carta.asunto }}" data-issued="{{ carta.fecha_emision|date:'d/m/Y' }}" data-sent="{{ carta.fecha_envio|date:'d/m/Y'|default:'-' }}" data-observations="{{ carta.observaciones|default:'-' }}" data-content="{{ carta.contenido|default:'-' }}"></span>
+                        </article>
+                    {% empty %}
+                        <p data-letter-empty class="rounded border border-dashed border-gray-300 bg-white/60 px-3 py-6 text-center text-xs text-gray-500">No hay cartas en este estado.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endfor %}
+    </div>
+
+    <div data-letter-layout="table" style="{% if carta_view == 'tabla' %}{% else %}display: none;{% endif %}" class="overflow-x-auto border-y border-gray-200 bg-white">
         <table class="w-full min-w-[950px] text-left text-sm">
             <thead class="bg-gray-100 text-xs uppercase text-gray-600">
                 <tr>
@@ -52,13 +87,13 @@
             </thead>
             <tbody class="divide-y divide-gray-100">
                 {% for carta in cartas %}
-                    <tr class="align-top hover:bg-gray-50">
+                    <tr data-letter-row="{{ carta.pk }}" class="align-top hover:bg-gray-50">
                         <td class="px-4 py-3"><p class="font-semibold text-gray-900">{{ carta.folio }}</p><p class="mt-1 max-w-xs text-gray-600">{{ carta.asunto }}</p></td>
                         <td class="px-4 py-3 text-gray-700">{{ carta.destinatario }}</td>
                         <td class="px-4 py-3 text-gray-700">{{ carta.institucion|default:'-' }}</td>
                         <td class="whitespace-nowrap px-4 py-3 text-gray-700">{{ carta.fecha_emision|date:'d/m/Y' }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-gray-700">{{ carta.fecha_envio|date:'d/m/Y'|default:'-' }}</td>
-                        <td class="px-4 py-3"><span class="inline-flex rounded px-2 py-1 text-xs font-semibold {% if carta.estado == 'enviada' %}bg-sky-100 text-sky-900{% elif carta.estado == 'respondida' %}bg-emerald-100 text-emerald-900{% elif carta.estado == 'anulada' %}bg-gray-100 text-gray-700{% else %}bg-amber-100 text-amber-900{% endif %}">{{ carta.get_estado_display }}</span></td>
+                        <td data-letter-row-date-sent class="whitespace-nowrap px-4 py-3 text-gray-700">{{ carta.fecha_envio|date:'d/m/Y'|default:'-' }}</td>
+                        <td class="px-4 py-3"><span data-letter-row-status class="inline-flex rounded px-2 py-1 text-xs font-semibold {% if carta.estado == 'enviada' %}bg-sky-100 text-sky-900{% elif carta.estado == 'respondida' %}bg-emerald-100 text-emerald-900{% elif carta.estado == 'anulada' %}bg-gray-100 text-gray-700{% else %}bg-amber-100 text-amber-900{% endif %}">{{ carta.get_estado_display }}</span></td>
                         <td class="max-w-xs px-4 py-3 text-gray-600">{{ carta.observaciones|default:'-'|truncatechars:100 }}</td>
                     </tr>
                 {% empty %}
@@ -67,4 +102,154 @@
             </tbody>
         </table>
     </div>
+
+    <form method="post" class="hidden" aria-hidden="true">{% csrf_token %}</form>
+    <dialog data-letter-dialog aria-labelledby="letter-dialog-title" class="m-auto w-[min(42rem,calc(100%-2rem))] rounded border border-gray-200 p-0 shadow-xl backdrop:bg-gray-950/50">
+        <div class="flex items-start justify-between gap-4 border-b border-gray-200 px-5 py-4">
+            <div class="min-w-0"><p data-letter-value="folio" class="text-xs font-semibold uppercase text-red-800"></p><h3 id="letter-dialog-title" data-letter-value="subject" class="mt-1 text-lg font-bold text-gray-950"></h3></div>
+            <button type="button" data-letter-close class="rounded border border-gray-300 px-2.5 py-1 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cerrar</button>
+        </div>
+        <div class="grid grid-cols-1 gap-x-6 gap-y-4 px-5 py-4 sm:grid-cols-2">
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Destinatario</p><p data-letter-value="recipient" class="mt-1 text-sm text-gray-800"></p></div>
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Institución</p><p data-letter-value="institution" class="mt-1 text-sm text-gray-800"></p></div>
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Fecha de emisión</p><p data-letter-value="issued" class="mt-1 text-sm text-gray-800"></p></div>
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Fecha de envío</p><p data-letter-value="sent" class="mt-1 text-sm text-gray-800"></p></div>
+            <div class="sm:col-span-2"><p class="text-xs font-semibold uppercase text-gray-500">Contenido</p><p data-letter-value="content" class="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-800"></p></div>
+            <div class="sm:col-span-2"><p class="text-xs font-semibold uppercase text-gray-500">Observaciones</p><p data-letter-value="observations" class="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-800"></p></div>
+        </div>
+    </dialog>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        const letterUpdateUrl = "{% url 'main:actualizar_estado_tubo_view' %}";
+        const letterCsrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+        const letterViewButtons = document.querySelectorAll('[data-letter-view]');
+        const letterLayouts = document.querySelectorAll('[data-letter-layout]');
+        const letterViewInput = document.querySelector('[data-letter-view-input]');
+
+        letterViewButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                const selectedView = button.dataset.letterView;
+                letterViewInput.value = selectedView === 'table' ? 'tabla' : 'tablero';
+                letterViewButtons.forEach((item) => {
+                    const selected = item === button;
+                    item.setAttribute('aria-pressed', String(selected));
+                    item.classList.toggle('bg-red-800', selected);
+                    item.classList.toggle('text-white', selected);
+                    item.classList.toggle('text-gray-700', !selected);
+                });
+                letterLayouts.forEach((layout) => {
+                    layout.style.display = layout.dataset.letterLayout === selectedView ? '' : 'none';
+                });
+            });
+        });
+
+        document.querySelectorAll('[data-letter-card]').forEach((card) => {
+            card.addEventListener('dragstart', (event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', card.dataset.letterId);
+                card.classList.add('opacity-50');
+            });
+            card.addEventListener('dragend', () => card.classList.remove('opacity-50'));
+        });
+
+        const letterStatusStyles = {
+            pendiente: ['bg-amber-100', 'text-amber-900'],
+            enviada: ['bg-sky-100', 'text-sky-900'],
+            respondida: ['bg-emerald-100', 'text-emerald-900'],
+            anulada: ['bg-gray-100', 'text-gray-700'],
+        };
+
+        document.querySelectorAll('[data-letter-column]').forEach((column) => {
+            column.addEventListener('dragover', (event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                column.classList.add('ring-2', 'ring-red-400');
+            });
+            column.addEventListener('dragleave', (event) => {
+                if (!column.contains(event.relatedTarget)) column.classList.remove('ring-2', 'ring-red-400');
+            });
+            column.addEventListener('drop', async (event) => {
+                event.preventDefault();
+                column.classList.remove('ring-2', 'ring-red-400');
+                const letterId = event.dataTransfer.getData('text/plain');
+                const card = document.querySelector(`[data-letter-card][data-letter-id="${CSS.escape(letterId)}"]`);
+                if (!card || card.closest('[data-letter-column]') === column) return;
+
+                const formData = new FormData();
+                formData.append('tipo', 'carta');
+                formData.append('id', letterId);
+                formData.append('estado', column.dataset.letterColumn);
+                try {
+                    const response = await fetch(letterUpdateUrl, {
+                        method: 'POST',
+                        headers: {'X-CSRFToken': letterCsrfToken, 'X-Requested-With': 'XMLHttpRequest'},
+                        body: formData,
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok || !result.ok) throw new Error(result.error || `El servidor rechazó el cambio (${response.status}).`);
+
+                    column.appendChild(card);
+                    card.dataset.letterStatus = result.estado;
+                    card.querySelector('[data-letter-card-status]').textContent = column.dataset.letterLabel;
+                    document.querySelectorAll('[data-letter-column]').forEach((target) => {
+                        const count = target.closest('section').querySelector('[data-letter-count]');
+                        count.textContent = target.querySelectorAll('[data-letter-card]').length;
+                        const emptyMessage = target.querySelector('[data-letter-empty]');
+                        if (emptyMessage) emptyMessage.hidden = target.querySelectorAll('[data-letter-card]').length > 0;
+                    });
+
+                    const row = document.querySelector(`[data-letter-row="${CSS.escape(letterId)}"]`);
+                    const rowStatus = row?.querySelector('[data-letter-row-status]');
+                    if (rowStatus) {
+                        rowStatus.textContent = column.dataset.letterLabel;
+                        rowStatus.className = 'inline-flex rounded px-2 py-1 text-xs font-semibold ' + letterStatusStyles[result.estado].join(' ');
+                    }
+                    const sentCell = row?.querySelector('[data-letter-row-date-sent]');
+                    if (sentCell) sentCell.textContent = result.fecha_envio ? result.fecha_envio.split('-').reverse().join('/') : '-';
+                    if (letterViewInput.value === 'tabla' || document.querySelector('[name="estado"]')?.value) window.location.reload();
+                } catch (error) {
+                    if (window.Swal) window.Swal.fire({icon: 'error', title: 'No se pudo mover la carta', text: error.message});
+                    else window.alert(error.message);
+                }
+            });
+        });
+
+        const letterDialog = document.querySelector('[data-letter-dialog]');
+        document.querySelectorAll('[data-letter-open]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const details = button.closest('[data-letter-card]').querySelector('[data-letter-details]');
+                letterDialog.querySelectorAll('[data-letter-value]').forEach((element) => {
+                    element.textContent = details.dataset[element.dataset.letterValue] || '-';
+                });
+                letterDialog.showModal();
+            });
+        });
+        document.querySelector('[data-letter-close]').addEventListener('click', () => letterDialog.close());
+        letterDialog.addEventListener('click', (event) => {
+            if (event.target === letterDialog) letterDialog.close();
+        });
+
+        document.querySelector('[data-letter-export]').addEventListener('click', () => {
+            if (!window.XLSX) {
+                window.alert('La herramienta de exportación no está disponible.');
+                return;
+            }
+            const headers = ['Folio', 'Asunto', 'Destinatario', 'Institución', 'Emisión', 'Envío', 'Estado', 'Observaciones'];
+            const rows = [...document.querySelectorAll('[data-letter-row]')].map((row) => [
+                row.children[0].querySelector('p')?.textContent.trim(),
+                row.children[0].querySelectorAll('p')[1]?.textContent.trim(),
+                row.children[1].textContent.trim(),
+                row.children[2].textContent.trim(),
+                row.children[3].textContent.trim(),
+                row.querySelector('[data-letter-row-date-sent]').textContent.trim(),
+                row.querySelector('[data-letter-row-status]').textContent.trim(),
+                row.children[6].textContent.trim(),
+            ]);
+            const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+            sheet['!cols'] = [{wch: 20}, {wch: 40}, {wch: 30}, {wch: 25}, {wch: 15}, {wch: 15}, {wch: 16}, {wch: 50}];
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, sheet, 'TUBO Cartas');
+            XLSX.writeFile(workbook, 'tubo_cartas.xlsx');
+        });
+    </script>
 {% endblock %}

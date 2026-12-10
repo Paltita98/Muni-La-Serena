@@ -174,6 +174,7 @@ def delegado_cartas_view(request):
         'desde': request.GET.get('desde', '').strip(),
         'hasta': request.GET.get('hasta', '').strip(),
     }
+    carta_estado_choices = CartaDelegacion.ESTADO_CHOICES
     if filters['q']:
         cartas = cartas.filter(
             Q(folio__icontains=filters['q'])
@@ -182,7 +183,7 @@ def delegado_cartas_view(request):
             | Q(asunto__icontains=filters['q'])
             | Q(observaciones__icontains=filters['q'])
         )
-    if filters['estado'] in dict(CartaDelegacion.ESTADO_CHOICES):
+    if filters['estado'] in dict(carta_estado_choices):
         cartas = cartas.filter(estado=filters['estado'])
     desde = parse_date(filters['desde'])
     hasta = parse_date(filters['hasta'])
@@ -191,13 +192,30 @@ def delegado_cartas_view(request):
     if hasta:
         cartas = cartas.filter(fecha_emision__lte=hasta)
 
+    cartas_total = cartas.count()
+    carta_estado_styles = {
+        'pendiente': 'bg-amber-50',
+        'enviada': 'bg-sky-50',
+        'respondida': 'bg-emerald-50',
+        'anulada': 'bg-gray-100',
+    }
+    carta_columns = [{
+        'key': value,
+        'label': label,
+        'style': carta_estado_styles[value],
+        'entries': cartas.filter(estado=value),
+    } for value, label in carta_estado_choices]
+    carta_view = 'tabla' if request.GET.get('vista') == 'tabla' else 'tablero'
+
     return render(request, 'funcionario_demo_app/delegado_cartas.html', {
         'delegado': delegado,
         'delegacion': delegacion,
         'cartas': cartas.order_by('-fecha_emision', '-pk'),
-        'cartas_total': cartas.count(),
+        'carta_columns': carta_columns,
+        'cartas_total': cartas_total,
         'carta_filters': filters,
-        'carta_estado_choices': CartaDelegacion.ESTADO_CHOICES,
+        'carta_estado_choices': carta_estado_choices,
+        'carta_view': carta_view,
         'active_section': 'cartas',
         'page_title': 'TUBO Cartas',
         'page_description': 'Tabla de cartas registradas por tu cuenta.',
