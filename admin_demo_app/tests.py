@@ -314,6 +314,7 @@ class CoordinatorSidebarTemplateTests(SimpleTestCase):
 
                 self.assertIn('COORDINADOR', rendered)
                 self.assertIn('Supervisión transversal', rendered)
+                self.assertIn('href="/panel-rol/?panel=operacion"', rendered)
                 self.assertNotIn('Panel de control', rendered)
 
     def test_admin_people_list_keeps_admin_sidebar(self):
