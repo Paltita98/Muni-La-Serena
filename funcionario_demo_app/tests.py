@@ -113,6 +113,19 @@ class MetricasFuncionarioTests(SimpleTestCase):
 
 
 class ActividadesTemplateTests(SimpleTestCase):
+    def test_staff_navigation_includes_user_manual_on_main_screens(self):
+        template_directory = Path(__file__).parent / 'templates' / 'funcionario_demo_app'
+
+        for template_name in (
+            'actividades.html',
+            'atenciones_sociales.html',
+            'agenda_colectiva.html',
+            'funcionario_demo.html',
+        ):
+            with self.subTest(template=template_name):
+                template = (template_directory / template_name).read_text(encoding='utf-8')
+                self.assertIn("include 'main/_manual_usuario_control.html'", template)
+
     def test_create_actions_are_outside_global_header(self):
         templates = {
             'actividades.html': 'registrar_actividad_view',

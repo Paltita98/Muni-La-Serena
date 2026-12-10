@@ -32,6 +32,7 @@
                 </a>
                 {% if request.session.user_role == 'VERIFICADOR' %}<a href="{% url 'verificador_evidencias_view' %}" class="flex items-center px-4 py-3 text-white hover:bg-white/10 rounded-lg">Bandeja de evidencias</a>{% endif %}
             </nav>
+            {% include 'main/_manual_usuario_control.html' %}
             {% include 'main/_logout_button.html' %}
         </aside>
 
