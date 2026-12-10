@@ -8,6 +8,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db.models.deletion import ProtectedError
 from django.test import RequestFactory, SimpleTestCase
+from django.template.loader import render_to_string
 
 from .forms import DelegacionForm, MetaForm, UsuarioForm
 from .models import Alerta, Auditoria, Cargo, Compromiso, Delegacion, Periodo, PersonaUsuaria, Rol, Usuario
@@ -297,6 +298,32 @@ class AdminExportTemplateTests(SimpleTestCase):
         self.assertIn('data-has-actions=', template)
         self.assertIn("tr[data-filter-row]:not([hidden])", template)
         self.assertIn('XLSX.writeFile', template)
+
+
+class CoordinatorSidebarTemplateTests(SimpleTestCase):
+    def test_coordinator_sidebar_is_preserved_in_people_list_and_detail(self):
+        request = RequestFactory().get('/administrador/solicitantes/')
+        request.session = {'user_role': 'COORDINADOR'}
+
+        for template_name in (
+            'admin_demo_app/admin_listado.html',
+            'admin_demo_app/persona_detalle.html',
+        ):
+            with self.subTest(template=template_name):
+                rendered = render_to_string(template_name, {'request': request})
+
+                self.assertIn('COORDINADOR', rendered)
+                self.assertIn('Supervisión transversal', rendered)
+                self.assertNotIn('Panel de control', rendered)
+
+    def test_admin_people_list_keeps_admin_sidebar(self):
+        request = RequestFactory().get('/administrador/solicitantes/')
+        request.session = {'user_role': 'ADMIN'}
+
+        rendered = render_to_string('admin_demo_app/admin_listado.html', {'request': request})
+
+        self.assertIn('Panel de control', rendered)
+        self.assertNotIn('Supervisión transversal', rendered)
 
     def test_meta_table_queries_only_the_current_period(self):
         class EmptyQuerySet(list):
