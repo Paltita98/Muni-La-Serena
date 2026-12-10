@@ -4,8 +4,15 @@
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <p class="text-sm font-semibold text-red-800">TUBO Cartas</p>
-            <h2 class="mt-1 text-xl font-bold text-gray-950">Registro de cartas</h2>
-            <p class="mt-1 text-sm text-gray-600">{{ delegacion.nombre|default:'Sin delegación asignada' }} · {{ cartas_total }} registro{{ cartas_total|pluralize:"s" }}</p>
+            <h2 class="mt-1 text-xl font-bold text-gray-950">Seguimiento de cartas</h2>
+            <p class="mt-1 text-sm text-gray-600">{{ delegacion.nombre|default:'Sin delegación asignada' }} · {{ cartas_total }} carta{{ cartas_total|pluralize:"s" }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="inline-flex rounded border border-gray-300 bg-white p-1" role="group" aria-label="Cambiar presentación de cartas">
+                <button type="button" data-cartas-view="board" aria-pressed="{% if cartas_view == 'tabla' %}false{% else %}true{% endif %}" class="rounded px-3 py-1.5 text-sm font-semibold {% if cartas_view == 'tabla' %}text-gray-700 hover:bg-gray-100{% else %}bg-red-800 text-white{% endif %}">Tablero</button>
+                <button type="button" data-cartas-view="table" aria-pressed="{% if cartas_view == 'tabla' %}true{% else %}false{% endif %}" class="rounded px-3 py-1.5 text-sm font-semibold {% if cartas_view == 'tabla' %}bg-red-800 text-white{% else %}text-gray-700 hover:bg-gray-100{% endif %}">Tabla</button>
+            </div>
+            <button type="button" data-export-cartas class="inline-flex items-center gap-2 rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"><span aria-hidden="true">↓</span> Exportar Excel</button>
         </div>
     </div>
 
@@ -15,7 +22,9 @@
         </div>
     {% endif %}
 
-    <form method="get" class="grid grid-cols-1 gap-3 border-y border-gray-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Filtros de cartas">
+    <form method="get" class="grid grid-cols-1 gap-3 rounded border border-gray-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Filtros de cartas">
+        {% csrf_token %}
+        <input type="hidden" name="vista" value="{{ cartas_view }}" data-cartas-view-input>
         <label class="text-xs font-semibold text-gray-700 sm:col-span-2">Buscar
             <input type="search" name="q" value="{{ carta_filters.q }}" placeholder="Folio, destinatario, institución o asunto" class="mt-1 block w-full rounded border border-gray-300 px-3 py-2 text-sm font-normal focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-100">
         </label>
@@ -37,8 +46,37 @@
         </div>
     </form>
 
-    <div class="overflow-x-auto border-y border-gray-200 bg-white">
-        <table class="w-full min-w-[950px] text-left text-sm">
+    <div data-cartas-layout="board" style="{% if cartas_view == 'tabla' %}display: none;{% endif %}" class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+        {% for column in carta_columns %}
+            <section aria-label="{{ column.label }}: {{ column.cartas|length }} cartas" class="min-w-0 overflow-hidden rounded border border-gray-200 bg-gray-50">
+                <header class="flex items-center justify-between gap-2 border-b border-black/5 px-3 py-2.5">
+                    <h3 class="text-xs font-bold uppercase text-gray-800">{{ column.label }}</h3>
+                    <span data-cartas-count class="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-gray-700">{{ column.cartas|length }}</span>
+                </header>
+                <div class="max-h-[65vh] min-h-24 space-y-2 overflow-y-auto p-2" data-carta-column="{{ column.key }}" data-carta-label="{{ column.label }}">
+                    {% for carta in column.cartas %}
+                        <button type="button" draggable="true" data-carta-card data-carta-id="{{ carta.pk }}" data-carta-open
+                            data-carta-folio="{{ carta.folio }}" data-carta-destinatario="{{ carta.destinatario }}" data-carta-institucion="{{ carta.institucion }}"
+                            data-carta-asunto="{{ carta.asunto }}" data-carta-contenido="{{ carta.contenido }}" data-carta-estado="{{ carta.estado }}"
+                            data-carta-estado-label="{{ carta.get_estado_display }}" data-carta-emision="{{ carta.fecha_emision|date:'d/m/Y' }}"
+                            data-carta-envio="{{ carta.fecha_envio|date:'d/m/Y'|default:'' }}" data-carta-observaciones="{{ carta.observaciones }}"
+                            class="block w-full cursor-grab rounded border border-gray-200 bg-white p-3 text-left shadow-sm transition hover:border-gray-400 hover:shadow focus:outline-none focus:ring-2 focus:ring-red-700 active:cursor-grabbing">
+                            <span class="flex items-start justify-between gap-2"><span class="text-[11px] font-semibold uppercase text-gray-500">Folio {{ carta.folio }}</span><span data-carta-status class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold {% if carta.estado == 'pendiente' %}bg-amber-100 text-amber-900{% elif carta.estado == 'enviada' %}bg-sky-100 text-sky-900{% elif carta.estado == 'respondida' %}bg-emerald-100 text-emerald-900{% else %}bg-gray-100 text-gray-700{% endif %}">{{ carta.get_estado_display }}</span></span>
+                            <span class="mt-1 block text-sm font-semibold leading-5 text-gray-900">{{ carta.asunto|truncatechars:76 }}</span>
+                            <span class="mt-1 block text-xs text-gray-600">Destinatario: {{ carta.destinatario|truncatechars:42 }}</span>
+                            <span class="block text-xs text-gray-600">Institución: {{ carta.institucion|default:'-'|truncatechars:42 }}</span>
+                            <span data-carta-dates class="mt-1 block text-xs text-gray-600">Emisión: {{ carta.fecha_emision|date:'d/m/Y' }} · Envío: {{ carta.fecha_envio|date:'d/m/Y'|default:'Pendiente' }}</span>
+                        </button>
+                    {% empty %}
+                        <p data-carta-empty class="rounded border border-dashed border-gray-300 bg-white/60 px-3 py-6 text-center text-xs text-gray-500">No hay cartas en este estado.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endfor %}
+    </div>
+
+    <div data-cartas-layout="table" style="{% if cartas_view == 'tabla' %}{% else %}display: none;{% endif %}" class="overflow-x-auto rounded border border-gray-200 bg-white">
+        <table class="w-full min-w-[1000px] text-left text-sm">
             <thead class="bg-gray-100 text-xs uppercase text-gray-600">
                 <tr>
                     <th scope="col" class="px-4 py-3 font-semibold">Folio / asunto</th>
@@ -51,20 +89,160 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
-                {% for carta in cartas %}
-                    <tr class="align-top hover:bg-gray-50">
-                        <td class="px-4 py-3"><p class="font-semibold text-gray-900">{{ carta.folio }}</p><p class="mt-1 max-w-xs text-gray-600">{{ carta.asunto }}</p></td>
+                {% if not cartas_total %}<tr><td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">No hay cartas que coincidan con los filtros.</td></tr>{% endif %}
+                {% for column in carta_columns %}
+                    {% for carta in column.cartas %}
+                    <tr data-carta-row="{{ carta.pk }}" class="align-top hover:bg-gray-50">
+                        <td class="px-4 py-3"><button type="button" data-carta-open data-carta-folio="{{ carta.folio }}" data-carta-destinatario="{{ carta.destinatario }}" data-carta-institucion="{{ carta.institucion }}" data-carta-asunto="{{ carta.asunto }}" data-carta-contenido="{{ carta.contenido }}" data-carta-estado="{{ carta.estado }}" data-carta-estado-label="{{ carta.get_estado_display }}" data-carta-emision="{{ carta.fecha_emision|date:'d/m/Y' }}" data-carta-envio="{{ carta.fecha_envio|date:'d/m/Y'|default:'' }}" data-carta-observaciones="{{ carta.observaciones }}" class="text-left"><span class="font-semibold text-gray-900">{{ carta.folio }}</span><span class="mt-1 block max-w-xs text-gray-600">{{ carta.asunto }}</span></button></td>
                         <td class="px-4 py-3 text-gray-700">{{ carta.destinatario }}</td>
                         <td class="px-4 py-3 text-gray-700">{{ carta.institucion|default:'-' }}</td>
                         <td class="whitespace-nowrap px-4 py-3 text-gray-700">{{ carta.fecha_emision|date:'d/m/Y' }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-gray-700">{{ carta.fecha_envio|date:'d/m/Y'|default:'-' }}</td>
-                        <td class="px-4 py-3"><span class="inline-flex rounded px-2 py-1 text-xs font-semibold {% if carta.estado == 'enviada' %}bg-sky-100 text-sky-900{% elif carta.estado == 'respondida' %}bg-emerald-100 text-emerald-900{% elif carta.estado == 'anulada' %}bg-gray-100 text-gray-700{% else %}bg-amber-100 text-amber-900{% endif %}">{{ carta.get_estado_display }}</span></td>
+                        <td data-carta-row-sent class="whitespace-nowrap px-4 py-3 text-gray-700">{{ carta.fecha_envio|date:'d/m/Y'|default:'-' }}</td>
+                        <td data-carta-row-status class="px-4 py-3"><span class="inline-flex rounded px-2 py-1 text-xs font-semibold {% if carta.estado == 'enviada' %}bg-sky-100 text-sky-900{% elif carta.estado == 'respondida' %}bg-emerald-100 text-emerald-900{% elif carta.estado == 'anulada' %}bg-gray-100 text-gray-700{% else %}bg-amber-100 text-amber-900{% endif %}">{{ carta.get_estado_display }}</span></td>
                         <td class="max-w-xs px-4 py-3 text-gray-600">{{ carta.observaciones|default:'-'|truncatechars:100 }}</td>
                     </tr>
+                    {% endfor %}
                 {% empty %}
                     <tr><td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">No hay cartas que coincidan con los filtros.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+
+    <dialog id="carta-detail-dialog" aria-labelledby="carta-detail-title" class="m-auto max-h-[90vh] w-[min(42rem,calc(100%-2rem))] overflow-auto rounded border border-gray-200 p-0 shadow-xl backdrop:bg-gray-950/50">
+        <div class="flex items-start justify-between gap-4 border-b border-gray-200 px-5 py-4">
+            <div class="min-w-0"><p data-carta-detail-value="folio" class="text-xs font-semibold uppercase text-red-800"></p><h3 id="carta-detail-title" data-carta-detail-value="asunto" class="mt-1 text-lg font-bold text-gray-950"></h3></div>
+            <button type="button" data-carta-detail-close aria-label="Cerrar detalle" class="rounded border border-gray-300 px-2.5 py-1 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cerrar</button>
+        </div>
+        <div class="grid grid-cols-1 gap-x-6 gap-y-4 px-5 py-4 sm:grid-cols-2">
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Estado</p><p data-carta-detail-value="estado-label" class="mt-1 text-sm font-semibold text-gray-900"></p></div>
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Destinatario</p><p data-carta-detail-value="destinatario" class="mt-1 text-sm text-gray-800"></p></div>
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Institución</p><p data-carta-detail-value="institucion" class="mt-1 text-sm text-gray-800"></p></div>
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Fecha de emisión</p><p data-carta-detail-value="emision" class="mt-1 text-sm text-gray-800"></p></div>
+            <div><p class="text-xs font-semibold uppercase text-gray-500">Fecha de envío</p><p data-carta-detail-value="envio" class="mt-1 text-sm text-gray-800"></p></div>
+            <div class="sm:col-span-2"><p class="text-xs font-semibold uppercase text-gray-500">Contenido</p><p data-carta-detail-value="contenido" class="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-800"></p></div>
+            <div class="sm:col-span-2"><p class="text-xs font-semibold uppercase text-gray-500">Observaciones</p><p data-carta-detail-value="observaciones" class="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-800"></p></div>
+        </div>
+    </dialog>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        const cartasUpdateUrl = "{% url 'delegado_actualizar_estado_carta_view' %}";
+        const cartasCsrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || document.cookie.split('; ').find((item) => item.startsWith('csrftoken='))?.split('=')[1] || '';
+        const cartasViewButtons = document.querySelectorAll('[data-cartas-view]');
+        const cartasLayouts = document.querySelectorAll('[data-cartas-layout]');
+        const cartasViewInput = document.querySelector('[data-cartas-view-input]');
+
+        cartasViewButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                const selectedView = button.dataset.cartasView;
+                cartasViewInput.value = selectedView === 'table' ? 'tabla' : 'tablero';
+                cartasViewButtons.forEach((item) => {
+                    const selected = item === button;
+                    item.setAttribute('aria-pressed', String(selected));
+                    item.classList.toggle('bg-red-800', selected);
+                    item.classList.toggle('text-white', selected);
+                    item.classList.toggle('text-gray-700', !selected);
+                });
+                cartasLayouts.forEach((layout) => {
+                    layout.style.display = layout.dataset.cartasLayout === selectedView ? '' : 'none';
+                });
+            });
+        });
+
+        const cartaDialog = document.querySelector('#carta-detail-dialog');
+        document.querySelectorAll('[data-carta-open]').forEach((item) => {
+            item.addEventListener('click', () => {
+                cartaDialog.querySelectorAll('[data-carta-detail-value]').forEach((element) => {
+                    const key = element.dataset.cartaDetailValue.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+                    element.textContent = item.dataset[`carta${key[0].toUpperCase()}${key.slice(1)}`] || 'Sin información';
+                });
+                cartaDialog.showModal();
+            });
+        });
+        document.querySelectorAll('[data-carta-detail-close]').forEach((button) => button.addEventListener('click', () => cartaDialog.close()));
+        cartaDialog.addEventListener('click', (event) => {
+            if (event.target === cartaDialog) cartaDialog.close();
+        });
+
+        document.querySelectorAll('[data-carta-card]').forEach((card) => {
+            card.addEventListener('dragstart', (event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', card.dataset.cartaId);
+                card.classList.add('opacity-50');
+            });
+            card.addEventListener('dragend', () => card.classList.remove('opacity-50'));
+        });
+        document.querySelectorAll('[data-carta-column]').forEach((column) => {
+            column.addEventListener('dragover', (event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                column.classList.add('ring-2', 'ring-red-400');
+            });
+            column.addEventListener('dragleave', () => column.classList.remove('ring-2', 'ring-red-400'));
+            column.addEventListener('drop', async (event) => {
+                event.preventDefault();
+                column.classList.remove('ring-2', 'ring-red-400');
+                const cartaId = event.dataTransfer.getData('text/plain');
+                const card = document.querySelector(`[data-carta-card][data-carta-id="${CSS.escape(cartaId)}"]`);
+                if (!card || card.closest('[data-carta-column]') === column) return;
+                const previousColumn = card.closest('[data-carta-column]');
+                const formData = new FormData();
+                formData.append('id', cartaId);
+                formData.append('estado', column.dataset.cartaColumn);
+                try {
+                    const response = await fetch(cartasUpdateUrl, {
+                        method: 'POST',
+                        headers: {'X-CSRFToken': cartasCsrfToken, 'X-Requested-With': 'XMLHttpRequest'},
+                        body: formData,
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok || !result.ok) throw new Error(result.error || `El servidor rechazó el cambio (${response.status}).`);
+                    column.appendChild(card);
+                    card.dataset.cartaEstado = result.estado;
+                    card.dataset.cartaEstadoLabel = result.estado_display;
+                    card.dataset.cartaEnvio = result.fecha_envio;
+                    card.querySelector('[data-carta-status]').textContent = result.estado_display;
+                    card.querySelector('[data-carta-status]').className = `shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${result.estado === 'pendiente' ? 'bg-amber-100 text-amber-900' : result.estado === 'enviada' ? 'bg-sky-100 text-sky-900' : result.estado === 'respondida' ? 'bg-emerald-100 text-emerald-900' : 'bg-gray-100 text-gray-700'}`;
+                    card.querySelector('[data-carta-dates]').textContent = `Emisión: ${card.dataset.cartaEmision} · Envío: ${result.fecha_envio || 'Pendiente'}`;
+                    const row = document.querySelector(`[data-carta-row="${CSS.escape(cartaId)}"]`);
+                    if (row) {
+                        const statusBadge = row.querySelector('[data-carta-row-status] span');
+                        statusBadge.textContent = result.estado_display;
+                        statusBadge.className = `inline-flex rounded px-2 py-1 text-xs font-semibold ${result.estado === 'pendiente' ? 'bg-amber-100 text-amber-900' : result.estado === 'enviada' ? 'bg-sky-100 text-sky-900' : result.estado === 'respondida' ? 'bg-emerald-100 text-emerald-900' : 'bg-gray-100 text-gray-700'}`;
+                        row.querySelector('[data-carta-row-sent]').textContent = result.fecha_envio || '-';
+                        const detailButton = row.querySelector('[data-carta-open]');
+                        detailButton.dataset.cartaEstado = result.estado;
+                        detailButton.dataset.cartaEstadoLabel = result.estado_display;
+                        detailButton.dataset.cartaEnvio = result.fecha_envio;
+                    }
+                    const updateCount = (target) => {
+                        const count = target.parentElement.querySelector('[data-cartas-count]');
+                        if (count) count.textContent = target.querySelectorAll('[data-carta-card]').length;
+                        const empty = target.querySelector('[data-carta-empty]');
+                        if (empty) empty.hidden = target.querySelectorAll('[data-carta-card]').length > 0;
+                    };
+                    updateCount(column);
+                    if (previousColumn) updateCount(previousColumn);
+                } catch (error) {
+                    if (window.Swal) window.Swal.fire({icon: 'error', title: 'No se pudo mover la carta', text: error.message});
+                    else window.alert(error.message);
+                }
+            });
+        });
+
+        document.querySelector('[data-export-cartas]').addEventListener('click', () => {
+            if (!window.XLSX) {
+                if (window.Swal) window.Swal.fire({icon: 'error', title: 'No se pudo exportar', text: 'La herramienta de exportación no está disponible.'});
+                else window.alert('La herramienta de exportación no está disponible.');
+                return;
+            }
+            const headers = ['Folio', 'Destinatario', 'Institución', 'Asunto', 'Fecha de emisión', 'Fecha de envío', 'Estado', 'Observaciones'];
+            const rows = [...document.querySelectorAll('[data-carta-card]')].map((card) => [card.dataset.cartaFolio, card.dataset.cartaDestinatario, card.dataset.cartaInstitucion, card.dataset.cartaAsunto, card.dataset.cartaEmision, card.dataset.cartaEnvio, card.dataset.cartaEstadoLabel, card.dataset.cartaObservaciones]);
+            const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+            sheet['!cols'] = [{wch: 20}, {wch: 28}, {wch: 24}, {wch: 40}, {wch: 18}, {wch: 18}, {wch: 16}, {wch: 50}];
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, sheet, 'TUBO Cartas');
+            XLSX.writeFile(workbook, 'tubo_cartas.xlsx');
+        });
+    </script>
 {% endblock %}

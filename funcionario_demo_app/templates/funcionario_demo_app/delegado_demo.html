@@ -13,17 +13,17 @@
         {% include 'funcionario_demo_app/_delegado_sidebar.html' with active_section=active_section %}
 
         <main id="inicio" class="flex-1 flex flex-col h-screen overflow-y-auto min-w-0">
-            <header class="sticky top-0 z-10 min-h-16 bg-white shadow-sm flex justify-between items-center gap-4 px-5 md:px-8 py-3 border-b border-gray-100">
-                <div>
+            <header class="delegate-page-header sticky top-0 z-10 min-h-16 bg-white shadow-sm flex justify-between items-center gap-4 px-5 md:px-8 py-3 border-b border-gray-100">
+                <div class="delegate-heading min-w-0">
                     <p class="text-xs text-gray-500">Gestión territorial <span class="mx-1">/</span> Panel de delegación</p>
-                    <p class="text-sm font-semibold text-gray-900 mt-1">{{ delegacion.nombre|default:"Delegación" }}</p>
+                    <p class="mt-1 break-words text-sm font-semibold text-gray-900">{{ delegacion.nombre|default:"Delegación" }}</p>
                 </div>
-                <div class="flex items-center border-l pl-4 md:pl-6 border-gray-200 shrink-0">
-                    <div class="text-right">
+                <div class="delegate-header-account flex shrink-0 items-center border-l border-gray-200 pl-4 md:pl-6">
+                    <div class="min-w-0 text-right">
                         <p class="text-[10px] font-semibold uppercase tracking-wide text-gray-500">Período actual</p>
-                        <p class="text-xs font-semibold text-gray-900">{% if periodo_actual %}{{ periodo_actual.fecha_inicio|date:'d/m/Y' }} - {{ periodo_actual.fecha_termino|date:'d/m/Y' }}{% else %}Sin período abierto{% endif %}</p>
+                        <p class="whitespace-nowrap text-xs font-semibold text-gray-900">{% if periodo_actual %}{{ periodo_actual.fecha_inicio|date:'d/m/Y' }} - {{ periodo_actual.fecha_termino|date:'d/m/Y' }}{% else %}Sin período abierto{% endif %}</p>
                     </div>
-                    <div class="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-800 font-bold">
+                    <div class="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-800">
                         {{ delegado.nombres|first|upper }}{{ delegado.apellidos|first|upper }}
                     </div>
                     <div class="ml-3 hidden sm:block">
