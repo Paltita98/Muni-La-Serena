@@ -113,6 +113,23 @@ class MetricasFuncionarioTests(SimpleTestCase):
 
 
 class ActividadesTemplateTests(SimpleTestCase):
+    def test_create_actions_are_outside_global_header(self):
+        templates = {
+            'actividades.html': 'registrar_actividad_view',
+            'atenciones_sociales.html': 'nueva_atencion_social_view',
+            'agenda_colectiva.html': 'nuevo_compromiso_view',
+        }
+        template_directory = Path(__file__).parent / 'templates' / 'funcionario_demo_app'
+
+        for template_name, action_url in templates.items():
+            with self.subTest(template=template_name):
+                template = (template_directory / template_name).read_text(encoding='utf-8')
+                global_header = template.split('</header>', 1)[0]
+
+                self.assertNotIn(action_url, global_header)
+                self.assertIn('section-action-button', template)
+                self.assertGreater(template.index(action_url), template.index('class="section-header"'))
+
     def test_history_renders_validated_activities(self):
         template_path = Path(__file__).parent / 'templates' / 'funcionario_demo_app' / 'actividades.html'
         template = template_path.read_text(encoding='utf-8')

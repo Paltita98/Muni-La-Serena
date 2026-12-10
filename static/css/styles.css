@@ -259,6 +259,13 @@ button:hover {
   color: var(--text-muted);
 }
 
+.section-action-button {
+  flex-shrink: 0;
+  justify-content: center;
+  white-space: normal;
+  text-align: center;
+}
+
 .toolbar {
   display: flex;
   justify-content: space-between;
@@ -744,9 +751,16 @@ button:hover {
   .page-shell > .flex.h-screen.overflow-hidden > main {
     width: 100%;
     min-width: 0;
+    max-width: 100%;
     height: auto;
     min-height: 0;
     overflow-y: visible;
+    overflow-x: clip;
+  }
+
+  .page-shell main > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .page-shell main > header {
@@ -783,6 +797,30 @@ button:hover {
   .page-shell main > header .w-96 {
     width: 100%;
     max-width: none;
+  }
+
+  .page-shell main > header > .activities-header-search {
+    flex: 1 1 100%;
+  }
+
+  .page-shell main > header > .activities-header-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .page-shell main > header > .activities-header-actions > .brand-button {
+    width: 100%;
+    max-width: none;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .page-shell main > header > .activities-header-actions > *,
+  .page-shell main .funcionario-dashboard-actions > * {
+    margin-left: 0 !important;
   }
 
   .page-shell main > header > .header-account-controls {
@@ -832,6 +870,93 @@ button:hover {
     padding: 1rem;
   }
 
+  .page-shell main .funcionario-dashboard-heading {
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .page-shell main .funcionario-dashboard-heading > div:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .page-shell main .funcionario-dashboard-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 0.5rem;
+  }
+
+  .page-shell main .funcionario-dashboard-actions > a {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .page-shell main .section-header {
+    width: 100%;
+    min-width: 0;
+    align-items: stretch;
+  }
+
+  .page-shell main .section-header > div,
+  .page-shell main .section-header h1,
+  .page-shell main .section-header p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .page-shell main .toolbar > *,
+  .page-shell main .search-box,
+  .page-shell main .filter-select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-basis: 100%;
+  }
+
+  .page-shell main .list-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.9rem 1rem;
+  }
+
+  .page-shell main .list-header h2 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .page-shell main .list-header .badge {
+    flex-shrink: 0;
+  }
+
+  .page-shell main .list-body {
+    padding: 0.75rem;
+  }
+
+  .page-shell main .activity-item {
+    width: 100%;
+    min-width: 0;
+    align-items: stretch;
+    overflow-wrap: anywhere;
+    padding: 0.85rem;
+  }
+
+  .page-shell main .activity-main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .page-shell main .activity-actions {
+    justify-content: space-between;
+  }
+
   .page-shell main form.grid-cols-4 {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -852,6 +977,10 @@ button:hover {
   .activity-item {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .section-action-button {
+    width: 100%;
   }
 
   .activity-actions {
