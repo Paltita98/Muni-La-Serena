@@ -92,6 +92,4 @@ entramos y abrimos el templates, ahi encontraremos los archivos HTML.
 
 Haz doble clic en el archivo funcionario_demo.html o en admin_demo.html.
 
-Se abrirá automáticamente en tu navegador de internet para poder ver el diseño. 
-
-Hpñaaa
+Se abrirá automáticamente en tu navegador de internet para poder ver el diseño.
