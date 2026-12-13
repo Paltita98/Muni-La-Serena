@@ -6,6 +6,7 @@ import androidx.security.crypto.MasterKey
 import okhttp3.Authenticator
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -16,6 +17,9 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Multipart
+import retrofit2.http.PATCH
+import retrofit2.http.Part
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
@@ -129,6 +133,12 @@ interface SgrApi {
     @GET("api/me/") suspend fun profile(): UserProfile
     @GET("api/periodo-actual/") suspend fun currentPeriod(): PeriodResponse
     @GET("api/actividades/") suspend fun activities(): List<ActivityRecord>
+    @Multipart
+    @PATCH("api/actividades/{id}/")
+    suspend fun uploadActivityEvidence(
+        @Path("id") activityId: Int,
+        @Part evidence: MultipartBody.Part,
+    ): ActivityRecord
     @GET("api/compromisos/") suspend fun commitments(): List<Commitment>
     @POST("api/compromisos/") suspend fun createCommitment(@Body commitment: CommitmentCreate): Commitment
     @GET("api/movil/tubo/") suspend fun tubeSummary(): TubeSummary

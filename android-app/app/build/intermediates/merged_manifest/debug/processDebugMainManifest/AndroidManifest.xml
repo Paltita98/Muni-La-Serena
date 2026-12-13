@@ -24,6 +24,16 @@
         android:label="SGR Móvil"
         android:theme="@style/Theme.SGRMovil"
         android:usesCleartextTraffic="true" >
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="cl.munilaserena.sgr.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" >
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <activity
             android:name="cl.munilaserena.sgr.MainActivity"
             android:exported="true" >

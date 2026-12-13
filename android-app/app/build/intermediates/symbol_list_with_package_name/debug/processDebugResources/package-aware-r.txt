@@ -76,6 +76,7 @@ drawable ic_call_answer_video
 drawable ic_call_answer_video_low
 drawable ic_call_decline
 drawable ic_call_decline_low
+drawable la_serena
 drawable notification_action_background
 drawable notification_bg
 drawable notification_bg_low
@@ -308,3 +309,4 @@ styleable NavInclude graph
 styleable Navigator android_label android_id route
 styleable StateListDrawable android_dither android_visible android_variablePadding android_constantSize android_enterFadeDuration android_exitFadeDuration
 styleable StateListDrawableItem android_drawable
+xml file_paths

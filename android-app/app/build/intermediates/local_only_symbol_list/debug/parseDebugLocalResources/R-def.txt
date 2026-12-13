@@ -1,3 +1,5 @@
 R_DEF: Internal format may change without notice
 local
+drawable la_serena
 style Theme.SGRMovil
+xml file_paths

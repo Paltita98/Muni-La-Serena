@@ -18,6 +18,8 @@ La IP compartida actualmente usa HTTP sin cifrado. Úsala solo para pruebas con 
 
 - Inicio de sesión JWT y selección de experiencia a partir de los roles del perfil.
 - Funcionario: inicio con período/actividades, listado de actividades, compromisos con creación, perfil y cierre de sesión.
+- Login con identidad visual municipal, recuperación web de contraseña y advertencia visible mientras el servidor use HTTP.
+- Actividades pendientes o en corrección: abrir detalle, capturar foto con la cámara o elegir imagen de galería y subirla como evidencia.
 - Delegado: resumen TUBO de su delegación, revisión de evidencias con aprobación/devolución y perfil.
 - Renovación automática del access token usando el refresh token rotatorio.
 
