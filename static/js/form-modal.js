@@ -7,12 +7,13 @@
     if (!dialog || !frame || !title || !closeButton) return;
 
     const formPathPattern = /\/(?:nuevo|nueva|editar|registrar|actualizar|validar)(?:-|\/)|\/(?:actividades|evidencias)\/\d+\/?$|\/delegado\/compromisos\/\d+\/?$/i;
+    const normalizePath = (path) => path.replace(/\/+$/, '') || '/';
     let sourcePath = '';
     let hasLoadedForm = false;
 
     const closeDialog = (refresh = false) => {
         if (dialog.open) dialog.close();
-        frame.style.visibility = '';
+        frame.style.visibility = 'hidden';
         frame.src = 'about:blank';
         hasLoadedForm = false;
         if (refresh) window.location.reload();
@@ -32,11 +33,12 @@
         if (destination.origin !== window.location.origin || !formPathPattern.test(destination.pathname)) return;
 
         event.preventDefault();
-        sourcePath = destination.pathname;
+        sourcePath = normalizePath(destination.pathname);
         hasLoadedForm = false;
         title.textContent = link.dataset.modalTitle || link.textContent.trim() || 'Formulario';
         frame.title = title.textContent;
         destination.searchParams.set('modal', '1');
+        frame.style.visibility = 'hidden';
         frame.src = destination.href;
         dialog.showModal();
         closeButton.focus();
@@ -44,6 +46,8 @@
 
     frame.addEventListener('load', () => {
         try {
+            if (frame.contentWindow.location.href === 'about:blank') return;
+            frame.style.visibility = 'hidden';
             const frameDocument = frame.contentDocument;
             if (frameDocument?.body) {
                 frameDocument.body.classList.add('modal-form-view');
@@ -95,11 +99,15 @@
 
         if (!hasLoadedForm) {
             hasLoadedForm = true;
-            frame.style.visibility = '';
+            if (normalizePath(frame.contentWindow.location.pathname) !== sourcePath) {
+                closeDialog(true);
+            } else {
+                frame.style.visibility = '';
+            }
             return;
         }
         try {
-            const currentPath = frame.contentWindow.location.pathname;
+            const currentPath = normalizePath(frame.contentWindow.location.pathname);
             if (currentPath !== sourcePath) {
                 closeDialog(true);
             } else {
