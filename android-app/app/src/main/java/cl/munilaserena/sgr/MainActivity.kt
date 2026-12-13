@@ -9,10 +9,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Assignment
-import androidx.compose.material.icons.filled.EventNote
-import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,13 +60,13 @@ class MainActivity : ComponentActivity() {
 private enum class UserRole { FUNCTIONARY, DELEGATE }
 private enum class StaffTab(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Filled.Home),
-    ACTIVITIES("Actividades", Icons.Filled.Assignment),
-    COMMITMENTS("Compromisos", Icons.Filled.EventNote),
+    ACTIVITIES("Actividades", Icons.AutoMirrored.Filled.Assignment),
+    COMMITMENTS("Compromisos", Icons.AutoMirrored.Filled.EventNote),
     PROFILE("Perfil", Icons.Filled.AccountCircle),
 }
 private enum class DelegateTab(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Filled.Home),
-    VERIFY("Verificar", Icons.Filled.FactCheck),
+    VERIFY("Verificar", Icons.AutoMirrored.Filled.FactCheck),
     PROFILE("Perfil", Icons.Filled.AccountCircle),
 }
 
