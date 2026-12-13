@@ -1,8 +1,10 @@
 from pathlib import PurePosixPath
 
+from django.db import transaction
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError, RestrictedError
 from django.http import FileResponse, Http404
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -14,8 +16,8 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from drf_spectacular.utils import extend_schema, extend_schema_view
 
 from admin_demo_app.models import (
-    Actividad, CatalogoTipo, Compromiso, CompromisoEvidencia,
-    Delegacion, ItemMedicion, Notificacion,
+    Actividad, AtencionSocial, CatalogoTipo, Compromiso, CompromisoEvidencia,
+    Delegacion, Evidencia, ItemMedicion, Notificacion, Periodo, Validacion,
 )
 from .permissions import (
     AdminOrActivityOwner, AdminWriteOrAuthenticatedRead, CompromisoAccessPermission,
@@ -35,6 +37,7 @@ from .serializers import (
     NotificacionSerializer,
     TokenPairSerializer,
     UsuarioPerfilSerializer,
+    VerificacionMovilSerializer,
     UsuarioTokenRefreshSerializer,
 )
 from rest_framework.views import APIView
@@ -288,6 +291,210 @@ class MeView(APIView):
     def get(self, request):
         serializer = UsuarioPerfilSerializer(request.user)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class PeriodoActualView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        periodo = Periodo.objects.filter(estado='abierto').order_by('-fecha_inicio').first()
+        if not periodo:
+            return Response({'periodo': None}, status=status.HTTP_200_OK)
+        return Response({'periodo': {
+            'id': periodo.pk,
+            'fecha_inicio': periodo.fecha_inicio,
+            'fecha_termino': periodo.fecha_termino,
+            'estado': periodo.estado,
+        }}, status=status.HTTP_200_OK)
+
+
+def _delegacion_del_usuario(user):
+    return user.delegacion or Delegacion.objects.filter(responsable=user).first()
+
+
+def _es_delegado(user):
+    return user.roles.filter(nombre__icontains='delegado').exists()
+
+
+class DelegadoTuboView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        if not _es_delegado(request.user):
+            return Response({'detail': 'Esta función es solo para delegados.'}, status=status.HTTP_403_FORBIDDEN)
+        delegacion = _delegacion_del_usuario(request.user)
+        periodo = Periodo.objects.filter(estado='abierto').order_by('-fecha_inicio').first()
+        counts = {'ingresado': 0, 'pendiente': 0, 'en_proceso': 0, 'realizado': 0}
+
+        if delegacion and periodo:
+            compromisos = Compromiso.objects.filter(delegacion=delegacion, periodo=periodo)
+            counts['ingresado'] += compromisos.filter(estado='ingresado').count()
+            counts['pendiente'] += compromisos.filter(estado__in=('pendiente', 'revision')).count()
+            counts['en_proceso'] += compromisos.filter(estado='en_proceso').count()
+            counts['realizado'] += compromisos.filter(estado='realizado').count()
+
+            actividades = Actividad.objects.filter(funcionario__delegacion=delegacion, periodo=periodo)
+            counts['pendiente'] += actividades.filter(estado__in=('pendiente', 'rechazada')).count()
+            counts['en_proceso'] += actividades.filter(estado='en_correccion').count()
+            counts['realizado'] += actividades.filter(estado='validada').count()
+
+            atenciones = AtencionSocial.objects.filter(funcionario__delegacion=delegacion, periodo=periodo)
+            counts['pendiente'] += atenciones.filter(Q(resultado='') | Q(resultado__isnull=True)).count()
+            counts['en_proceso'] += atenciones.filter(resultado='En proceso').count()
+            counts['realizado'] += atenciones.exclude(
+                Q(resultado='') | Q(resultado__isnull=True) | Q(resultado='En proceso')
+            ).count()
+
+        return Response({
+            'delegacion': {
+                'id': delegacion.pk,
+                'nombre': delegacion.nombre,
+                'codigo': delegacion.codigo,
+                'comuna': delegacion.comuna,
+                'estado': delegacion.estado,
+            } if delegacion else None,
+            'periodo': {
+                'id': periodo.pk,
+                'fecha_inicio': periodo.fecha_inicio,
+                'fecha_termino': periodo.fecha_termino,
+                'estado': periodo.estado,
+            } if periodo else None,
+            'conteos': counts,
+            'total': sum(counts.values()),
+        }, status=status.HTTP_200_OK)
+
+
+class VerificacionesMovilView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        if not _es_delegado(request.user):
+            return Response({'detail': 'Esta función es solo para delegados.'}, status=status.HTTP_403_FORBIDDEN)
+        delegacion = _delegacion_del_usuario(request.user)
+        evidencias = Evidencia.objects.none()
+        if delegacion:
+            evidencias = Evidencia.objects.filter(
+                estado='pendiente',
+                actividad__funcionario__delegacion=delegacion,
+            ).select_related('actividad', 'actividad__funcionario', 'actividad__item').order_by('fecha_carga')
+        return Response([{
+            'id': evidencia.pk,
+            'archivo_url': request.build_absolute_uri(f'/api/movil/verificaciones/{evidencia.pk}/archivo/'),
+            'fecha_carga': evidencia.fecha_carga,
+            'actividad_id': evidencia.actividad_id,
+            'codigo_actividad': evidencia.actividad.codigo_evidencia,
+            'descripcion': evidencia.actividad.descripcion,
+            'accion': evidencia.actividad.accion,
+            'item': evidencia.actividad.item.nombre,
+            'funcionario': f'{evidencia.actividad.funcionario.nombres} {evidencia.actividad.funcionario.apellidos}'.strip(),
+        } for evidencia in evidencias], status=status.HTTP_200_OK)
+
+
+class VerificacionMovilDetailView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, evidencia_id):
+        if not _es_delegado(request.user):
+            return Response({'detail': 'Esta función es solo para delegados.'}, status=status.HTTP_403_FORBIDDEN)
+        delegacion = _delegacion_del_usuario(request.user)
+        if not delegacion:
+            return Response({'detail': 'No tienes una delegación asignada.'}, status=status.HTTP_403_FORBIDDEN)
+        serializer = VerificacionMovilSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            evidencia = Evidencia.objects.select_for_update().select_related(
+                'actividad', 'actividad__funcionario',
+            ).filter(
+                pk=evidencia_id,
+                estado='pendiente',
+                actividad__funcionario__delegacion=delegacion,
+            ).first()
+            if not evidencia:
+                return Response({'detail': 'La evidencia pendiente no existe en tu delegación.'}, status=status.HTTP_404_NOT_FOUND)
+
+            decision = serializer.validated_data['decision']
+            observacion = serializer.validated_data['observacion']
+            Validacion.objects.create(
+                evidencia=evidencia,
+                verificador=request.user,
+                decision=decision,
+                observacion=observacion or None,
+            )
+            evidencia.estado = 'aprobada' if decision == 'aprobada' else 'en_correccion'
+            evidencia.save(update_fields=['estado'])
+
+            actividad = evidencia.actividad
+            if decision == 'rechazada':
+                actividad.estado = 'en_correccion'
+            else:
+                otras = actividad.evidencias.exclude(pk=evidencia.pk)
+                if otras.filter(estado='pendiente').exists():
+                    actividad.estado = 'pendiente'
+                elif otras.filter(estado__in=('en_correccion', 'rechazada')).exists():
+                    actividad.estado = 'en_correccion'
+                else:
+                    actividad.estado = 'validada'
+            actividad.save(update_fields=['estado'])
+
+            from main.notifications import notificar, notificar_administradores
+
+            verificador_nombre = f'{request.user.nombres} {request.user.apellidos}'.strip()
+            if decision == 'aprobada':
+                mensaje = f'Tu evidencia {actividad.codigo_evidencia} fue revisada y aprobada por {verificador_nombre}.'
+            else:
+                mensaje = (
+                    f'Tu evidencia {actividad.codigo_evidencia} fue revisada por {verificador_nombre} '
+                    f'y requiere corrección: {observacion}'
+                )
+            notificar(
+                actividad.funcionario_id,
+                mensaje,
+                tipo='evidencia',
+                url=reverse('mis_evidencias_view'),
+                actor_id=request.user.pk,
+            )
+            notificar_administradores(
+                request.user.pk,
+                f'{verificador_nombre} revisó la evidencia de {actividad.codigo_evidencia}: '
+                f'{"aprobada" if decision == "aprobada" else "requiere corrección"}.',
+                tipo='evidencia',
+                url='/administrador/panel/',
+            )
+
+        return Response({
+            'id': evidencia.pk,
+            'decision': decision,
+            'estado_evidencia': evidencia.estado,
+            'estado_actividad': actividad.estado,
+        }, status=status.HTTP_200_OK)
+
+
+class VerificacionMovilArchivoView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, evidencia_id):
+        if not _es_delegado(request.user):
+            return Response({'detail': 'Esta función es solo para delegados.'}, status=status.HTTP_403_FORBIDDEN)
+        delegacion = _delegacion_del_usuario(request.user)
+        evidencia = Evidencia.objects.select_related('actividad__funcionario').filter(
+            pk=evidencia_id,
+            actividad__funcionario__delegacion=delegacion,
+        ).first() if delegacion else None
+        if not evidencia:
+            raise Http404('Evidencia no disponible en tu delegación.')
+        if not evidencia.archivo:
+            raise Http404('Archivo no disponible.')
+        ext = PurePosixPath(evidencia.archivo.name).suffix.lower()
+        content_type = {
+            '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+            '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp',
+        }.get(ext, 'application/octet-stream')
+        try:
+            archivo = evidencia.archivo.open('rb')
+        except FileNotFoundError as error:
+            raise Http404('El archivo físico no se encontró en el servidor.') from error
+        return FileResponse(archivo, content_type=content_type)
 
 
 class DelegacionViewSet(viewsets.ReadOnlyModelViewSet):

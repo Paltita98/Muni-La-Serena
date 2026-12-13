@@ -1,0 +1,624 @@
+package cl.munilaserena.sgr
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+
+private val Forest = Color(0xFF176B5B)
+private val Ink = Color(0xFF1F2D2A)
+private val Canvas = Color(0xFFF4F7F5)
+private val Orange = Color(0xFFD87932)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val store = SessionStore(this)
+        val api = ApiClient.create(store)
+        setContent {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Forest,
+                    secondary = Orange,
+                    background = Canvas,
+                    surface = Color.White,
+                    onBackground = Ink,
+                    onSurface = Ink,
+                ),
+            ) {
+                SgrApp(api, store)
+            }
+        }
+    }
+}
+
+private enum class UserRole { FUNCTIONARY, DELEGATE }
+private enum class StaffTab(val label: String, val icon: ImageVector) {
+    HOME("Inicio", Icons.Filled.Home),
+    ACTIVITIES("Actividades", Icons.Filled.Assignment),
+    COMMITMENTS("Compromisos", Icons.Filled.EventNote),
+    PROFILE("Perfil", Icons.Filled.AccountCircle),
+}
+private enum class DelegateTab(val label: String, val icon: ImageVector) {
+    HOME("Inicio", Icons.Filled.Home),
+    VERIFY("Verificar", Icons.Filled.FactCheck),
+    PROFILE("Perfil", Icons.Filled.AccountCircle),
+}
+
+@Composable
+private fun SgrApp(api: SgrApi, store: SessionStore) {
+    val scope = rememberCoroutineScope()
+    var profile by remember { mutableStateOf<UserProfile?>(null) }
+    var role by remember { mutableStateOf<UserRole?>(null) }
+    var booting by remember { mutableStateOf(store.hasSession()) }
+    var signingIn by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        if (store.hasSession()) {
+            runCatching { api.profile() }
+                .onSuccess { user -> profile = user; role = chooseRole(user.roles) }
+                .onFailure { store.clear(); error = it.toReadableMessage() }
+        }
+        booting = false
+    }
+
+    if (booting) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+
+    if (profile == null) {
+        LoginScreen(error = error, busy = signingIn, onLogin = { username, password ->
+            scope.launch {
+                signingIn = true
+                error = null
+                runCatching {
+                    val tokens = api.login(Credentials(username.trim(), password))
+                    store.save(tokens.access, tokens.refresh)
+                    api.profile()
+                }.onSuccess { user ->
+                    profile = user
+                    role = chooseRole(user.roles)
+                }.onFailure {
+                    store.clear()
+                    error = it.toReadableMessage()
+                }
+                signingIn = false
+            }
+        })
+        return
+    }
+
+    val user = profile ?: return
+    when (role) {
+        UserRole.DELEGATE -> DelegateShell(api, store, user, onLogout = { profile = null; role = null; store.clear() })
+        UserRole.FUNCTIONARY -> StaffShell(api, store, user, onLogout = { profile = null; role = null; store.clear() })
+        null -> RoleChooser(user, onChoose = { role = it }, onLogout = { profile = null; store.clear() })
+    }
+}
+
+private fun chooseRole(roles: List<String>): UserRole? {
+    val names = roles.map { it.lowercase() }
+    val isDelegate = names.any { "delegado" in it }
+    val isStaff = names.any { "funcionario" in it || "funcionaria" in it }
+    return when {
+        isDelegate && !isStaff -> UserRole.DELEGATE
+        isStaff && !isDelegate -> UserRole.FUNCTIONARY
+        else -> null
+    }
+}
+
+@Composable
+private fun LoginScreen(error: String?, busy: Boolean, onLogin: (String, String) -> Unit) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().widthIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("SGR", color = Forest, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            Text("La Serena · Gestión territorial", color = Ink.copy(alpha = .7f))
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(username, { username = it }, label = { Text("Correo o identificador") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { onLogin(username, password) }, enabled = username.isNotBlank() && password.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(8.dp)) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White) else Text("Iniciar sesión")
+            }
+            if (BuildConfig.API_BASE_URL.startsWith("http://") && !BuildConfig.API_BASE_URL.contains("10.0.2.2")) {
+                Text(
+                    "Conexión HTTP sin cifrado: usa solo una cuenta de prueba. No ingreses credenciales reales.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else {
+                Text("Usa tu cuenta institucional.", style = MaterialTheme.typography.labelSmall, color = Ink.copy(alpha = .55f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoleChooser(user: UserProfile, onChoose: (UserRole) -> Unit, onLogout: () -> Unit) {
+    PageFrame("Seleccionar perfil") {
+        Text("Tu cuenta tiene más de un rol habilitado.")
+        user.roles.filter { roleName ->
+            "delegado" in roleName.lowercase() || "funcionario" in roleName.lowercase() || "funcionaria" in roleName.lowercase()
+        }.forEach { roleName ->
+            val role = if ("delegado" in roleName.lowercase()) UserRole.DELEGATE else UserRole.FUNCTIONARY
+            OutlinedButton(onClick = { onChoose(role) }, modifier = Modifier.fillMaxWidth()) { Text(roleName) }
+        }
+        TextButton(onClick = onLogout) { Text("Cerrar sesión") }
+
+    }
+}
+
+@Composable
+private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLogout: () -> Unit) {
+    var tab by remember { mutableStateOf(StaffTab.HOME) }
+    var period by remember { mutableStateOf<PeriodInfo?>(null) }
+    var activities by remember { mutableStateOf<List<ActivityRecord>>(emptyList()) }
+    var commitments by remember { mutableStateOf<List<Commitment>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun reload() {
+        loading = true
+        runCatching {
+            val active = api.currentPeriod().periodo
+            val activityList = api.activities()
+            val commitmentList = api.commitments()
+            Triple(active, activityList, commitmentList)
+        }.onSuccess { (active, activityList, commitmentList) ->
+            period = active
+            activities = activityList.filter { active != null && it.periodo == active.id }
+            commitments = commitmentList.filter { active != null && it.periodo == active.id }
+            message = null
+        }.onFailure { message = it.toReadableMessage() }
+        loading = false
+    }
+
+    LaunchedEffect(Unit) { reload() }
+    Scaffold(
+        containerColor = Canvas,
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                StaffTab.entries.forEach { item ->
+                    NavigationBarItem(selected = tab == item, onClick = { tab = item }, icon = { Icon(item.icon, contentDescription = item.label) }, label = { Text(item.label) })
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            AppTopBar("SGR Móvil", user.nombre_completo.ifBlank { user.nombres })
+            when (tab) {
+                StaffTab.HOME -> StaffHome(user, period, activities, loading, message, onRefresh = { scope.launch { reload() } })
+                StaffTab.ACTIVITIES -> ActivityList(activities, loading, message)
+                StaffTab.COMMITMENTS -> CommitmentList(
+                    commitments, loading, message, user, onCreated = { scope.launch { reload(); tab = StaffTab.COMMITMENTS } },
+                    api = api,
+                )
+                StaffTab.PROFILE -> ProfileScreen(user, onLogout)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StaffHome(user: UserProfile, period: PeriodInfo?, activities: List<ActivityRecord>, loading: Boolean, message: String?, onRefresh: () -> Unit) {
+    PageFrame("Inicio") {
+        Text("Hola, ${user.nombres.ifBlank { user.nombre_completo }}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        PeriodBanner(period)
+        SectionHeading("Actividad del período", "${activities.size} registros")
+        if (loading) LoadingState() else if (activities.isEmpty()) EmptyState("Aún no hay actividades para este período.") else ActivityRows(activities.take(4))
+        ErrorNotice(message, onRefresh)
+    }
+}
+
+@Composable
+private fun ActivityList(activities: List<ActivityRecord>, loading: Boolean, message: String?) {
+    PageFrame("Actividades") {
+        SectionHeading("Período actual", "${activities.size} actividades")
+        when {
+            loading -> LoadingState()
+            activities.isEmpty() -> EmptyState("No hay actividades registradas en el período actual.")
+            else -> ActivityRows(activities)
+        }
+        ErrorNotice(message, null)
+    }
+}
+
+@Composable
+private fun ActivityRows(activities: List<ActivityRecord>) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+        items(activities, key = { it.id }) { activity ->
+            Surface(shape = RoundedCornerShape(8.dp), color = Color.White, tonalElevation = 1.dp) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(activity.fecha_actividad, style = MaterialTheme.typography.labelMedium, color = Ink.copy(alpha = .6f))
+                        StatePill(activity.estado)
+                    }
+                    Text(activity.descripcion, fontWeight = FontWeight.SemiBold)
+                    Text(activity.accion, color = Ink.copy(alpha = .7f), style = MaterialTheme.typography.bodySmall)
+                    if (activity.codigo_evidencia.isNotBlank()) Text(activity.codigo_evidencia, color = Forest, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommitmentList(
+    commitments: List<Commitment>,
+    loading: Boolean,
+    message: String?,
+    user: UserProfile,
+    onCreated: () -> Unit,
+    api: SgrApi,
+) {
+    var showForm by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            PageFrame("Compromisos") {
+                SectionHeading("Período actual", "${commitments.size} compromisos")
+                when {
+                    loading -> LoadingState()
+                    commitments.isEmpty() -> EmptyState("No hay compromisos en el período actual.")
+                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
+                        items(commitments, key = { it.id }) { item -> CommitmentCard(item) }
+                    }
+                }
+                ErrorNotice(message ?: error, null)
+            }
+        }
+        FloatingActionButton(onClick = { showForm = true }, modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp), containerColor = Forest, contentColor = Color.White) { Text("＋", fontSize = 24.sp) }
+    }
+    if (showForm) CommitmentDialog(
+        delegationId = user.delegacion_id,
+        error = error,
+        saving = saving,
+        onDismiss = { showForm = false },
+        onSave = { requester, dueDate, territory, description ->
+            scope.launch {
+                saving = true
+                runCatching {
+                    val id = user.delegacion_id ?: throw IllegalStateException("Tu perfil no tiene una delegación asignada.")
+                    api.createCommitment(CommitmentCreate(id, requester, dueDate, territory, description))
+                }.onSuccess { showForm = false; error = null; onCreated() }
+                    .onFailure { error = it.toReadableMessage() }
+                saving = false
+            }
+        },
+    )
+}
+
+@Composable
+private fun CommitmentDialog(delegationId: Int?, error: String?, saving: Boolean, onDismiss: () -> Unit, onSave: (String, String, String, String) -> Unit) {
+    var requester by remember { mutableStateOf("") }
+    var dueDate by remember { mutableStateOf("") }
+    var territory by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nuevo compromiso") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(requester, { requester = it }, label = { Text("Solicitante") }, singleLine = true)
+                OutlinedTextField(dueDate, { dueDate = it }, label = { Text("Fecha comprometida · AAAA-MM-DD") }, singleLine = true)
+                OutlinedTextField(territory, { territory = it }, label = { Text("Territorio o sector") }, singleLine = true)
+                OutlinedTextField(description, { description = it }, label = { Text("Descripción") }, minLines = 3)
+                if (delegationId == null) Text("Falta asignar una delegación a tu cuenta.", color = MaterialTheme.colorScheme.error)
+                if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(requester.trim(), dueDate.trim(), territory.trim(), description.trim()) }, enabled = !saving && delegationId != null && requester.isNotBlank() && dueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Guardar")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun CommitmentCard(item: Commitment) {
+    Surface(shape = RoundedCornerShape(8.dp), color = Color.White, tonalElevation = 1.dp) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(item.folio.ifBlank { "Compromiso #${item.id}" }, color = Forest, fontWeight = FontWeight.SemiBold)
+                StatePill(item.estado_label.ifBlank { item.estado })
+            }
+            Text(item.solicitante_nombre.ifBlank { item.solicitante }, fontWeight = FontWeight.Bold)
+            Text(item.observacion.orEmpty().ifBlank { "Sin descripción" }, color = Ink.copy(alpha = .75f))
+            Text("Vence ${item.fecha_comprometida}", style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun DelegateShell(api: SgrApi, store: SessionStore, user: UserProfile, onLogout: () -> Unit) {
+    var tab by remember { mutableStateOf(DelegateTab.HOME) }
+    var tube by remember { mutableStateOf<TubeSummary?>(null) }
+    var reviews by remember { mutableStateOf<List<EvidenceReview>>(emptyList()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun reload() {
+        loading = true
+        runCatching { api.tubeSummary() to api.pendingReviews() }
+            .onSuccess { (summary, pending) -> tube = summary; reviews = pending; message = null }
+            .onFailure { message = it.toReadableMessage() }
+        loading = false
+    }
+
+    LaunchedEffect(Unit) { reload() }
+    Scaffold(
+        containerColor = Canvas,
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                DelegateTab.entries.forEach { item ->
+                    NavigationBarItem(selected = tab == item, onClick = { tab = item }, icon = { Icon(item.icon, contentDescription = item.label) }, label = { Text(item.label) })
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            AppTopBar("Delegación", user.delegacion_nombre.ifBlank { user.nombre_completo })
+            when (tab) {
+                DelegateTab.HOME -> DelegateHome(tube, loading, message, onRefresh = { scope.launch { reload() } })
+                DelegateTab.VERIFY -> ReviewList(api, store, reviews, loading, message, onReviewed = { scope.launch { reload() } })
+                DelegateTab.PROFILE -> ProfileScreen(user, onLogout)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DelegateHome(summary: TubeSummary?, loading: Boolean, message: String?, onRefresh: () -> Unit) {
+    PageFrame("Inicio") {
+        Text(summary?.delegacion?.nombre ?: "Resumen de delegación", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        PeriodBanner(summary?.periodo)
+        SectionHeading("TUBO", "${summary?.total ?: 0} registros")
+        val counts = summary?.conteos ?: TubeCounts()
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TubeRow("Ingresados", counts.ingresado, Color(0xFF56738C))
+            TubeRow("Pendientes", counts.pendiente, Orange)
+            TubeRow("En proceso", counts.en_proceso, Color(0xFF638B55))
+            TubeRow("Realizados", counts.realizado, Forest)
+        }
+        Surface(shape = RoundedCornerShape(8.dp), color = Color.White) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Delegación", fontWeight = FontWeight.Bold)
+                Text(summary?.delegacion?.comuna?.ifBlank { "Comuna no informada" } ?: "Sin delegación asignada")
+                summary?.delegacion?.codigo?.takeIf { it.isNotBlank() }?.let { Text("Código $it", style = MaterialTheme.typography.labelMedium, color = Ink.copy(alpha = .6f)) }
+            }
+        }
+        if (loading) LoadingState()
+        ErrorNotice(message, onRefresh)
+    }
+}
+
+@Composable
+private fun TubeRow(label: String, count: Int, accent: Color) {
+    Surface(shape = RoundedCornerShape(8.dp), color = Color.White) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(Modifier.size(9.dp), shape = RoundedCornerShape(99.dp), color = accent) {}
+            Text(label, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
+            Text(count.toString(), color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ReviewList(api: SgrApi, store: SessionStore, reviews: List<EvidenceReview>, loading: Boolean, message: String?, onReviewed: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var selected by remember { mutableStateOf<EvidenceReview?>(null) }
+    var decisionError by remember { mutableStateOf<String?>(null) }
+    PageFrame("Verificar evidencias") {
+        SectionHeading("Pendientes de revisión", "${reviews.size}")
+        when {
+            loading -> LoadingState()
+            reviews.isEmpty() -> EmptyState("No hay evidencias pendientes.")
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                items(reviews, key = { it.id }) { evidence -> ReviewCard(evidence, onSelect = { selected = evidence }) }
+            }
+        }
+        ErrorNotice(message ?: decisionError, null)
+    }
+    selected?.let { evidence ->
+        ReviewDialog(evidence, accessToken = store.accessToken(), error = decisionError, onDismiss = { selected = null; decisionError = null }, onDecision = { decision, observation ->
+            scope.launch {
+                runCatching { api.decideEvidence(evidence.id, EvidenceDecision(decision, observation)) }
+                    .onSuccess { selected = null; decisionError = null; onReviewed() }
+                    .onFailure { decisionError = it.toReadableMessage() }
+            }
+        })
+    }
+}
+
+@Composable
+private fun ReviewCard(evidence: EvidenceReview, onSelect: () -> Unit) {
+    Surface(shape = RoundedCornerShape(8.dp), color = Color.White, tonalElevation = 1.dp) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(evidence.codigo_actividad, color = Forest, fontWeight = FontWeight.Bold)
+            Text(evidence.descripcion, fontWeight = FontWeight.SemiBold)
+            Text("${evidence.funcionario} · ${evidence.item}", style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = .65f))
+            Button(onClick = onSelect, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(7.dp)) { Text("Revisar evidencia") }
+        }
+    }
+}
+
+@Composable
+private fun ReviewDialog(evidence: EvidenceReview, accessToken: String?, error: String?, onDismiss: () -> Unit, onDecision: (String, String) -> Unit) {
+    var observation by remember { mutableStateOf("") }
+    var rejectMode by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Revisar ${evidence.codigo_actividad}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(evidence.descripcion)
+                Text("${evidence.funcionario} · ${evidence.accion}", style = MaterialTheme.typography.bodySmall)
+                if (evidence.archivo_url.isNotBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context).data(evidence.archivo_url)
+                            .apply { accessToken?.let { addHeader("Authorization", "Bearer $it") } }
+                            .crossfade(true).build(),
+                        contentDescription = "Evidencia de actividad",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                    )
+                }
+                if (rejectMode) OutlinedTextField(observation, { observation = it }, label = { Text("Qué debe corregirse") }, minLines = 3)
+                if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            if (!rejectMode) TextButton(onClick = { onDecision("aprobada", "") }) { Text("Aprobar") }
+            else TextButton(onClick = { onDecision("rechazada", observation.trim()) }, enabled = observation.isNotBlank()) { Text("Enviar devolución") }
+        },
+        dismissButton = {
+            Row {
+                if (!rejectMode) TextButton(onClick = { rejectMode = true }) { Text("Devolver") }
+                TextButton(onClick = onDismiss) { Text("Cerrar") }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ProfileScreen(user: UserProfile, onLogout: () -> Unit) {
+    PageFrame("Perfil") {
+        Surface(shape = RoundedCornerShape(8.dp), color = Color.White) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Text(user.nombre_completo.ifBlank { "${user.nombres} ${user.apellidos}" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                ProfileLine("Correo", user.email)
+                ProfileLine("Identificador", user.identificador_inst)
+                ProfileLine("Rol", user.roles.joinToString(" · "))
+                ProfileLine("Delegación", user.delegacion_nombre.ifBlank { "Sin delegación" })
+            }
+        }
+        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) { Text("Cerrar sesión") }
+    }
+}
+
+@Composable
+private fun ProfileLine(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Ink.copy(alpha = .55f))
+        Text(value.ifBlank { "No informado" }, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun PeriodBanner(period: PeriodInfo?) {
+    Surface(shape = RoundedCornerShape(8.dp), color = Forest.copy(alpha = .08f)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Período actual", color = Forest, fontWeight = FontWeight.Bold)
+                Text(period?.let { "${it.fecha_inicio} — ${it.fecha_termino}" } ?: "No hay período abierto", style = MaterialTheme.typography.bodySmall)
+            }
+            Text("●", color = Forest)
+        }
+    }
+}
+
+@Composable
+private fun StatePill(rawState: String) {
+    val state = rawState.lowercase()
+    val label = when (state) {
+        "validada", "realizado", "aprobada" -> "Realizada"
+        "en_proceso", "en_correccion" -> "En proceso"
+        "rechazada" -> "Rechazada"
+        "revision" -> "En revisión"
+        else -> "Pendiente"
+    }
+    val tint = when (state) {
+        "validada", "realizado", "aprobada" -> Forest
+        "en_proceso", "en_correccion" -> Color(0xFF638B55)
+        "rechazada" -> Color(0xFFAD4D3D)
+        else -> Orange
+    }
+    Surface(shape = RoundedCornerShape(50), color = tint.copy(alpha = .1f)) {
+        Text(label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = tint, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun AppTopBar(title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+        Text(title, color = Forest, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = .65f))
+    }
+}
+
+@Composable
+private fun PageFrame(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, trailing: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        Text(trailing, color = Ink.copy(alpha = .55f), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun LoadingState() {
+    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun EmptyState(message: String) {
+    Text(message, Modifier.fillMaxWidth().padding(vertical = 22.dp), color = Ink.copy(alpha = .6f))
+}
+
+@Composable
+private fun ErrorNotice(message: String?, onRetry: (() -> Unit)?) {
+    if (message == null) return
+    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFECE8)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(message, Modifier.weight(1f), color = Color(0xFF9B3F31), style = MaterialTheme.typography.bodySmall)
+            if (onRetry != null) TextButton(onClick = onRetry) { Text("Reintentar") }
+        }
+    }
+}
+
+private fun Throwable.toReadableMessage(): String = when (this) {
+    is java.io.IOException -> "No se pudo conectar con el servidor. Revisa la dirección de API y tu conexión."
+    else -> message?.takeIf { it.isNotBlank() } ?: "Ocurrió un error inesperado."
+}

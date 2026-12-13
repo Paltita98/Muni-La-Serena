@@ -4,7 +4,10 @@ from django.contrib.auth.hashers import make_password
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from admin_demo_app.models import Actividad, Cargo, CatalogoTipo, ItemMedicion, Periodo, Rol, Usuario
+from admin_demo_app.models import (
+    Actividad, Cargo, CatalogoTipo, Compromiso, Delegacion, Evidencia, ItemMedicion,
+    Periodo, Rol, Usuario, Validacion,
+)
 
 
 class ApiSecurityTests(TestCase):
@@ -21,7 +24,7 @@ class ApiSecurityTests(TestCase):
         self.funcionario = self._create_user('FUNC-API-1', 'funcionario@muni.test', 'Funcionario')
         self.administrador = self._create_user('ADMIN-API-1', 'admin@muni.test', 'Administrador')
 
-    def _create_user(self, identifier, email, role_name):
+    def _create_user(self, identifier, email, role_name, delegation=None):
         role, _ = Rol.objects.get_or_create(nombre=role_name)
         user = Usuario.objects.create(
             identificador_inst=identifier,
@@ -30,6 +33,7 @@ class ApiSecurityTests(TestCase):
             email=email,
             password_hash=make_password('ClaveSegura123!'),
             cargo=self.cargo,
+            delegacion=delegation,
         )
         user.roles.add(role)
         return user
@@ -60,6 +64,17 @@ class ApiSecurityTests(TestCase):
             '/api/token/refresh/', {'refresh': tokens['refresh']}, format='json',
         )
         self.assertEqual(reused_refresh.status_code, 401)
+
+    def test_mobile_profile_and_current_period(self):
+        self._authenticate(self.funcionario)
+
+        profile = self.client.get('/api/me/')
+        period = self.client.get('/api/periodo-actual/')
+
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.data['roles'], ['Funcionario'])
+        self.assertEqual(period.status_code, 200)
+        self.assertEqual(period.data['periodo']['id'], self.periodo.pk)
 
     def test_activity_creation_uses_existing_form_rules_and_hides_contact_data(self):
         self._authenticate(self.funcionario)
@@ -121,6 +136,62 @@ class ApiSecurityTests(TestCase):
         response = self.client.delete(f'/api/actividades/{activity.pk}/')
         self.assertEqual(response.status_code, 403)
         self.assertTrue(Actividad.objects.filter(pk=activity.pk).exists())
+
+    def test_user_cannot_create_commitment_for_another_delegation(self):
+        delegation = Delegacion.objects.create(nombre='Delegación ajena API', codigo='API-AJENA')
+        self._authenticate(self.funcionario)
+
+        response = self.client.post('/api/compromisos/', {
+            'delegacion': delegation.pk,
+            'solicitante': 'Persona de prueba',
+            'fecha_comprometida': '2026-03-15',
+            'territorio': delegation.nombre,
+            'observacion': 'Compromiso no autorizado',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Compromiso.objects.filter(delegacion=delegation).exists())
+
+    def test_delegate_can_list_and_reject_pending_evidence_in_own_delegation(self):
+        delegation = Delegacion.objects.create(nombre='Delegación API móvil', codigo='API-MOVIL')
+        self.funcionario.delegacion = delegation
+        self.funcionario.save(update_fields=['delegacion'])
+        delegate = self._create_user(
+            'DELEG-API-1', 'delegado@muni.test', 'Delegado', delegation=delegation,
+        )
+        activity = Actividad.objects.create(
+            codigo_evidencia='EVDMOB00001', funcionario=self.funcionario, periodo=self.periodo,
+            fecha_actividad=date(2026, 2, 10), descripcion='Actividad a revisar',
+            accion='Visita', item=self.item,
+        )
+        evidence = Evidencia.objects.create(
+            actividad=activity, archivo='evidencias/test.jpg', formato='jpg',
+            tamanio_bytes=128, autor=self.funcionario,
+        )
+        self._authenticate(delegate)
+
+        tube = self.client.get('/api/movil/tubo/')
+        pending = self.client.get('/api/movil/verificaciones/')
+        invalid_decision = self.client.post(
+            f'/api/movil/verificaciones/{evidence.pk}/',
+            {'decision': 'rechazada'}, format='json',
+        )
+        decision = self.client.post(
+            f'/api/movil/verificaciones/{evidence.pk}/',
+            {'decision': 'rechazada', 'observacion': 'Adjuntar respaldo legible.'}, format='json',
+        )
+
+        self.assertEqual(tube.status_code, 200)
+        self.assertEqual(tube.data['delegacion']['id'], delegation.pk)
+        self.assertEqual(tube.data['conteos']['pendiente'], 1)
+        self.assertEqual(pending.status_code, 200)
+        self.assertEqual(pending.data[0]['id'], evidence.pk)
+        self.assertTrue(pending.data[0]['archivo_url'].endswith(f'/api/movil/verificaciones/{evidence.pk}/archivo/'))
+        self.assertEqual(invalid_decision.status_code, 400)
+        self.assertEqual(decision.status_code, 200, decision.data)
+        self.assertEqual(decision.data['estado_evidencia'], 'en_correccion')
+        self.assertEqual(decision.data['estado_actividad'], 'en_correccion')
+        self.assertTrue(Validacion.objects.filter(evidencia=evidence, verificador=delegate).exists())
 
     def test_admin_can_create_both_maintainers(self):
         self._authenticate(self.administrador)

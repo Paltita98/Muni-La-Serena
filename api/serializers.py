@@ -18,6 +18,7 @@ from admin_demo_app.models import (
     RevokedRefreshToken,
 )
 from funcionario_demo_app.forms import ActividadForm
+from .permissions import is_api_admin, user_delegation_ids
 
 
 class TokenObtainSerializer(serializers.Serializer):
@@ -52,6 +53,19 @@ class TokenObtainSerializer(serializers.Serializer):
 class TokenPairSerializer(serializers.Serializer):
     access = serializers.CharField()
     refresh = serializers.CharField()
+
+
+class VerificacionMovilSerializer(serializers.Serializer):
+    decision = serializers.ChoiceField(choices=('aprobada', 'rechazada'))
+    observacion = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        if attrs['decision'] == 'rechazada' and not attrs.get('observacion', '').strip():
+            raise serializers.ValidationError({
+                'observacion': 'Describe qué debe corregir el funcionario antes de devolver la evidencia.'
+            })
+        attrs['observacion'] = attrs.get('observacion', '').strip()
+        return attrs
 
 
 class UsuarioTokenRefreshSerializer(serializers.Serializer):
@@ -441,6 +455,13 @@ class CompromisoSerializer(serializers.ModelSerializer):
             'solicitante_nombre', 'solicitante_rut', 'estado_label', 'esta_vencido',
             'fecha_registro', 'evidencias_count', 'evidencias', 'historial',
         )
+
+    def validate(self, attrs):
+        delegation = attrs.get('delegacion') or (self.instance.delegacion if self.instance else None)
+        user = self.context['request'].user
+        if delegation and not is_api_admin(user) and delegation.pk not in user_delegation_ids(user):
+            raise PermissionDenied('No puedes registrar compromisos en otra delegación.')
+        return attrs
 
     def get_folio(self, obj):
         year = obj.fecha_registro.year if obj.fecha_registro else timezone.localdate().year
