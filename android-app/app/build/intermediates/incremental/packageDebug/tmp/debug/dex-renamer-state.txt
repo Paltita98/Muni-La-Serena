@@ -1,4 +1,4 @@
-#Sun Dec 13 20:10:17 CLST 2026
+#Sun Dec 13 20:29:52 CLST 2026
 base.0=C\:\\Users\\Ivan\\Documents\\Muni La Serena\\android-app\\app\\build\\intermediates\\dex\\debug\\mergeExtDexDebug\\classes.dex
 base.1=C\:\\Users\\Ivan\\Documents\\Muni La Serena\\android-app\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\0\\classes.dex
 base.2=C\:\\Users\\Ivan\\Documents\\Muni La Serena\\android-app\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\14\\classes.dex

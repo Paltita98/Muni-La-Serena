@@ -289,7 +289,7 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(containerColor = MunicipalRed, tonalElevation = 8.dp) {
                 StaffTab.entries.forEach { item ->
                     NavigationBarItem(
                         selected = tab == item,
@@ -635,7 +635,7 @@ private fun DelegateShell(api: SgrApi, store: SessionStore, user: UserProfile, o
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(containerColor = MunicipalRed, tonalElevation = 8.dp) {
                 DelegateTab.entries.forEach { item ->
                     NavigationBarItem(
                         selected = tab == item,
@@ -829,11 +829,11 @@ private fun PeriodBanner(period: PeriodInfo?) {
 
 @Composable
 private fun municipalNavigationColors() = NavigationBarItemDefaults.colors(
-    selectedIconColor = MunicipalRed,
-    selectedTextColor = MunicipalRed,
-    unselectedIconColor = MunicipalRed.copy(alpha = .72f),
-    unselectedTextColor = MunicipalRed.copy(alpha = .82f),
-    indicatorColor = MunicipalRed.copy(alpha = .10f),
+    selectedIconColor = Color.White,
+    selectedTextColor = Color.White,
+    unselectedIconColor = Color.White.copy(alpha = .82f),
+    unselectedTextColor = Color.White.copy(alpha = .90f),
+    indicatorColor = Color.White.copy(alpha = .22f),
 )
 
 @Composable
