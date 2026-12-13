@@ -51,6 +51,10 @@
                     style.id = 'modal-form-view-styles';
                     style.textContent = `
                         body.modal-form-view { padding: 0 !important; }
+                        body.modal-form-view aside,
+                        body.modal-form-view .sidebar {
+                            display: none !important;
+                        }
                         body.modal-form-view .form-header,
                         body.modal-form-view header.mt-5.mb-7,
                         body.modal-form-view main > header {
