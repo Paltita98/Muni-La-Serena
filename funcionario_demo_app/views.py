@@ -891,11 +891,38 @@ def buscar_personas_view(request):
     query = request.GET.get('q', '').strip()
     if len(query) < 2:
         return JsonResponse({'results': []})
-    personas = PersonaUsuaria.objects.filter(
+    personas = list(PersonaUsuaria.objects.filter(
         Q(nombre__icontains=query)
         | Q(rut__icontains=query)
         | Q(referencia_anonima__icontains=query)
-    ).order_by('nombre', 'rut')[:10]
+    ).order_by('nombre', 'rut')[:10])
+
+    organizaciones_por_persona = {persona.pk: [] for persona in personas}
+    descripcion_por_persona = {}
+    if organizaciones_por_persona:
+        organizaciones = OrganizacionJJVV.objects.filter(
+            Q(presidente_persona_id__in=organizaciones_por_persona)
+            | Q(tesorero_persona_id__in=organizaciones_por_persona)
+            | Q(secretario_persona_id__in=organizaciones_por_persona)
+        ).order_by('organizaciones')
+        roles = (
+            ('presidente_persona_id', 'Presidente'),
+            ('tesorero_persona_id', 'Tesorero'),
+            ('secretario_persona_id', 'Secretario'),
+        )
+        for organizacion in organizaciones:
+            for campo, cargo in roles:
+                persona_id = getattr(organizacion, campo)
+                if persona_id not in organizaciones_por_persona:
+                    continue
+                organizaciones_por_persona[persona_id].append({
+                    'id': organizacion.pk,
+                    'nombre': organizacion.organizaciones,
+                })
+                descripcion_por_persona.setdefault(
+                    persona_id,
+                    f'{cargo} de {organizacion.organizaciones}',
+                )
 
     resultados_por_identidad = {}
     for persona in personas:
@@ -905,6 +932,10 @@ def buscar_personas_view(request):
             'id': persona.pk,
             'nombre': persona.nombre or 'Persona sin nombre',
             'rut': rut,
+            'referencia': persona.referencia_anonima,
+            'descripcion': descripcion_por_persona.get(persona.pk, ''),
+            'es_directiva': bool(organizaciones_por_persona[persona.pk]),
+            'organizaciones': organizaciones_por_persona[persona.pk],
         })
     return JsonResponse({'results': list(resultados_por_identidad.values())})
 

@@ -1594,9 +1594,11 @@ class BuscarPersonasTests(SimpleTestCase):
         people_query = Mock()
         people_query.order_by.return_value = [persona]
         manager = Mock(filter=Mock(return_value=people_query))
+        organizations_manager = Mock(filter=Mock(return_value=[]))
         with (
             patch('funcionario_demo_app.views._funcionario_actual', return_value=SimpleNamespace(pk=4)),
             patch.object(PersonaUsuaria, 'objects', manager),
+            patch.object(OrganizacionJJVV, 'objects', organizations_manager),
         ):
             response = buscar_personas_view(request)
 
@@ -1605,20 +1607,26 @@ class BuscarPersonasTests(SimpleTestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]['nombre'], 'María Pérez')
         self.assertEqual(results[0]['rut'], '19864005-0')
-        self.assertEqual(set(results[0]), {'id', 'nombre', 'rut'})
+        self.assertEqual(results[0]['referencia'], 'CASO-007')
+        self.assertEqual(results[0]['descripcion'], '')
+        self.assertFalse(results[0]['es_directiva'])
+        self.assertEqual(results[0]['organizaciones'], [])
+        self.assertNotIn('telefono', results[0])
 
     def test_search_deduplicates_people_with_rut_format_variants(self):
         request = RequestFactory().get('/funcionario/personas/buscar/?q=Ivan')
         people_query = Mock()
         people_query.order_by.return_value = [
-            SimpleNamespace(pk=7, nombre='Ivan Araus Bonilla', rut='12.345.678-5'),
-            SimpleNamespace(pk=8, nombre='Ivan Araus Bonilla', rut='12345678-5'),
+            SimpleNamespace(pk=7, nombre='Ivan Araus Bonilla', rut='12.345.678-5', referencia_anonima='CASO-007'),
+            SimpleNamespace(pk=8, nombre='Ivan Araus Bonilla', rut='12345678-5', referencia_anonima='CASO-008'),
         ]
         manager = Mock(filter=Mock(return_value=people_query))
+        organizations_manager = Mock(filter=Mock(return_value=[]))
 
         with (
             patch('funcionario_demo_app.views._funcionario_actual', return_value=SimpleNamespace(pk=4)),
             patch.object(PersonaUsuaria, 'objects', manager),
+            patch.object(OrganizacionJJVV, 'objects', organizations_manager),
         ):
             response = buscar_personas_view(request)
 
