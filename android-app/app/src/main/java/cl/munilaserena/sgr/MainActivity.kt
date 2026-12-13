@@ -23,6 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,11 +42,14 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 
 private val Forest = Color(0xFF176B5B)
+private val MunicipalRed = Color(0xFFB51F32)
 private val Ink = Color(0xFF1F2D2A)
 private val Canvas = Color(0xFFF4F7F5)
 private val Orange = Color(0xFFD87932)
@@ -57,7 +62,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
-                    primary = Forest,
+                    primary = MunicipalRed,
                     secondary = Orange,
                     background = Canvas,
                     surface = Color.White,
@@ -158,15 +163,24 @@ private fun LoginScreen(error: String?, busy: Boolean, onRecover: () -> Unit, on
     var password by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
         Box(
-            Modifier.fillMaxWidth().height(238.dp).background(Color(0xFFB51F32)),
+            Modifier.fillMaxWidth().height(190.dp).background(MunicipalRed).padding(horizontal = 24.dp, vertical = 22.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.la_serena),
-                contentDescription = "Municipalidad de La Serena",
-                modifier = Modifier.fillMaxWidth(.8f).height(132.dp),
-                contentScale = ContentScale.Fit,
-            )
+            Surface(
+                modifier = Modifier.size(width = 190.dp, height = 132.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                shadowElevation = 4.dp,
+            ) {
+                Box(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Image(
+                        painter = painterResource(R.drawable.la_serena),
+                        contentDescription = "Municipalidad de La Serena",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            }
         }
         Column(
             Modifier.fillMaxWidth().widthIn(max = 460.dp).padding(horizontal = 26.dp).align(Alignment.CenterHorizontally),
@@ -183,9 +197,9 @@ private fun LoginScreen(error: String?, busy: Boolean, onRecover: () -> Unit, on
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFFB51F32),
-                    focusedLabelColor = Color(0xFFB51F32),
-                    cursorColor = Color(0xFFB51F32),
+                    focusedBorderColor = MunicipalRed,
+                    focusedLabelColor = MunicipalRed,
+                    cursorColor = MunicipalRed,
                 ),
             )
             OutlinedTextField(
@@ -196,13 +210,13 @@ private fun LoginScreen(error: String?, busy: Boolean, onRecover: () -> Unit, on
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFFB51F32),
-                    focusedLabelColor = Color(0xFFB51F32),
-                    cursorColor = Color(0xFFB51F32),
+                    focusedBorderColor = MunicipalRed,
+                    focusedLabelColor = MunicipalRed,
+                    cursorColor = MunicipalRed,
                 ),
             )
             TextButton(onClick = onRecover, modifier = Modifier.align(Alignment.End)) {
-                Text("Recuperar contraseña", color = Color(0xFFB51F32), fontWeight = FontWeight.Medium)
+                Text("Recuperar contraseña", color = MunicipalRed, fontWeight = FontWeight.Medium)
             }
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(
@@ -210,16 +224,9 @@ private fun LoginScreen(error: String?, busy: Boolean, onRecover: () -> Unit, on
                 enabled = username.isNotBlank() && password.isNotBlank() && !busy,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB51F32)),
+                colors = ButtonDefaults.buttonColors(containerColor = MunicipalRed),
             ) {
                 if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White) else Text("Iniciar sesión", fontWeight = FontWeight.SemiBold)
-            }
-            if (BuildConfig.API_BASE_URL.startsWith("http://") && !BuildConfig.API_BASE_URL.contains("10.0.2.2")) {
-                Text(
-                    "Conexión HTTP sin cifrado: usa solo una cuenta de prueba. No ingreses credenciales reales.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
             }
             Spacer(Modifier.height(22.dp))
         }
@@ -247,7 +254,9 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
     var period by remember { mutableStateOf<PeriodInfo?>(null) }
     var activities by remember { mutableStateOf<List<ActivityRecord>>(emptyList()) }
     var commitments by remember { mutableStateOf<List<Commitment>>(emptyList()) }
+    var notifications by remember { mutableStateOf<List<SgrNotification>>(emptyList()) }
     var selectedActivity by remember { mutableStateOf<ActivityRecord?>(null) }
+    var showNotifications by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -268,7 +277,13 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
         loading = false
     }
 
-    LaunchedEffect(Unit) { reload() }
+    suspend fun reloadNotifications() {
+        runCatching { api.notifications() }
+            .onSuccess { notifications = it }
+            .onFailure { message = it.toReadableMessage() }
+    }
+
+    LaunchedEffect(Unit) { reload(); reloadNotifications() }
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
@@ -280,7 +295,14 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            AppTopBar("SGR Móvil", user.nombre_completo.ifBlank { user.nombres })
+            AppTopBar(
+                "SGR Móvil",
+                user.nombre_completo.ifBlank { user.nombres },
+                loading = loading,
+                unreadCount = notifications.count { !it.leida_bool },
+                onRefresh = { scope.launch { reload(); reloadNotifications() } },
+                onNotifications = { showNotifications = true },
+            )
             val activityToShow = selectedActivity
             if (activityToShow != null) {
                 ActivityEvidenceScreen(
@@ -303,6 +325,17 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
             }
         }
     }
+    if (showNotifications) NotificationsDialog(
+        notifications = notifications,
+        onDismiss = { showNotifications = false },
+        onMarkRead = {
+            scope.launch {
+                runCatching { api.markNotificationsRead() }
+                    .onSuccess { reloadNotifications() }
+                    .onFailure { message = it.toReadableMessage() }
+            }
+        },
+    )
 }
 
 @Composable
@@ -368,23 +401,35 @@ private fun ActivityEvidenceScreen(
     var error by remember { mutableStateOf<String?>(null) }
     val canAttachEvidence = activity.estado in setOf("pendiente", "en_correccion")
 
-    val uploadFile: (File, String) -> Unit = { file, mimeType ->
+    val uploadFile: (File) -> Unit = { sourceFile ->
         scope.launch {
             uploading = true
             error = null
+            var compressedFile: File? = null
             runCatching {
+                compressedFile = withContext(Dispatchers.IO) {
+                    compressEvidenceImage(
+                        sourceFile,
+                        File(context.cacheDir, "actividad-${activity.id}-${System.currentTimeMillis()}-optimizada.jpg"),
+                    )
+                }
                 val part = MultipartBody.Part.createFormData(
                     "evidencia",
-                    file.name,
-                    file.asRequestBody(mimeType.toMediaType()),
+                    compressedFile!!.name,
+                    compressedFile!!.asRequestBody("image/jpeg".toMediaType()),
                 )
                 api.uploadActivityEvidence(activity.id, part)
             }.onSuccess {
                 onUploaded()
             }.onFailure {
-                error = it.toReadableMessage()
+                error = if ((it as? retrofit2.HttpException)?.code() == 413) {
+                    "La imagen supera el límite del servidor. Prueba con otra foto."
+                } else {
+                    it.toReadableMessage()
+                }
             }
-            file.delete()
+            sourceFile.delete()
+            compressedFile?.delete()
             uploading = false
         }
     }
@@ -404,7 +449,7 @@ private fun ActivityEvidenceScreen(
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         file.outputStream().use { output -> input.copyTo(output) }
                     } ?: throw IllegalStateException("No se pudo leer la imagen seleccionada.")
-                }.onSuccess { uploadFile(file, mimeType) }
+                }.onSuccess { uploadFile(file) }
                     .onFailure { error = it.toReadableMessage(); file.delete() }
             }
         }
@@ -414,7 +459,7 @@ private fun ActivityEvidenceScreen(
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
         val file = cameraFile
         cameraFile = null
-        if (captured && file != null) uploadFile(file, "image/jpeg") else file?.delete()
+        if (captured && file != null) uploadFile(file) else file?.delete()
     }
 
     PageFrame("Detalle de actividad") {
@@ -558,6 +603,8 @@ private fun DelegateShell(api: SgrApi, store: SessionStore, user: UserProfile, o
     var tab by remember { mutableStateOf(DelegateTab.HOME) }
     var tube by remember { mutableStateOf<TubeSummary?>(null) }
     var reviews by remember { mutableStateOf<List<EvidenceReview>>(emptyList()) }
+    var notifications by remember { mutableStateOf<List<SgrNotification>>(emptyList()) }
+    var showNotifications by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
@@ -570,7 +617,13 @@ private fun DelegateShell(api: SgrApi, store: SessionStore, user: UserProfile, o
         loading = false
     }
 
-    LaunchedEffect(Unit) { reload() }
+    suspend fun reloadNotifications() {
+        runCatching { api.notifications() }
+            .onSuccess { notifications = it }
+            .onFailure { message = it.toReadableMessage() }
+    }
+
+    LaunchedEffect(Unit) { reload(); reloadNotifications() }
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
@@ -582,7 +635,14 @@ private fun DelegateShell(api: SgrApi, store: SessionStore, user: UserProfile, o
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            AppTopBar("Delegación", user.delegacion_nombre.ifBlank { user.nombre_completo })
+            AppTopBar(
+                "Delegación",
+                user.delegacion_nombre.ifBlank { user.nombre_completo },
+                loading = loading,
+                unreadCount = notifications.count { !it.leida_bool },
+                onRefresh = { scope.launch { reload(); reloadNotifications() } },
+                onNotifications = { showNotifications = true },
+            )
             when (tab) {
                 DelegateTab.HOME -> DelegateHome(tube, loading, message, onRefresh = { scope.launch { reload() } })
                 DelegateTab.VERIFY -> ReviewList(api, store, reviews, loading, message, onReviewed = { scope.launch { reload() } })
@@ -590,6 +650,17 @@ private fun DelegateShell(api: SgrApi, store: SessionStore, user: UserProfile, o
             }
         }
     }
+    if (showNotifications) NotificationsDialog(
+        notifications = notifications,
+        onDismiss = { showNotifications = false },
+        onMarkRead = {
+            scope.launch {
+                runCatching { api.markNotificationsRead() }
+                    .onSuccess { reloadNotifications() }
+                    .onFailure { message = it.toReadableMessage() }
+            }
+        },
+    )
 }
 
 @Composable
@@ -764,17 +835,86 @@ private fun StatePill(rawState: String) {
 }
 
 @Composable
-private fun AppTopBar(title: String, subtitle: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-        Text(title, color = Forest, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = .65f))
+private fun AppTopBar(
+    title: String,
+    subtitle: String,
+    loading: Boolean,
+    unreadCount: Int,
+    onRefresh: () -> Unit,
+    onNotifications: () -> Unit,
+) {
+    Surface(color = Color.White, shadowElevation = 2.dp) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = MunicipalRed, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = .65f), maxLines = 1)
+            }
+            IconButton(onClick = onRefresh, enabled = !loading) {
+                if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MunicipalRed)
+                else Icon(Icons.Filled.Refresh, contentDescription = "Actualizar", tint = MunicipalRed)
+            }
+            IconButton(onClick = onNotifications) {
+                BadgedBox(badge = {
+                    if (unreadCount > 0) Badge(containerColor = MunicipalRed) { Text(unreadCount.coerceAtMost(99).toString()) }
+                }) {
+                    Icon(Icons.Filled.Notifications, contentDescription = "Notificaciones", tint = MunicipalRed)
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun NotificationsDialog(
+    notifications: List<SgrNotification>,
+    onDismiss: () -> Unit,
+    onMarkRead: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Notificaciones", color = MunicipalRed, fontWeight = FontWeight.Bold) },
+        text = {
+            if (notifications.isEmpty()) {
+                Text("No tienes notificaciones.", color = Ink.copy(alpha = .65f))
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(notifications, key = { it.id }) { notification ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (notification.leida_bool) Color.White else MunicipalRed.copy(alpha = .06f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MunicipalRed.copy(alpha = .12f)),
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(notification.mensaje, style = MaterialTheme.typography.bodySmall, fontWeight = if (notification.leida_bool) FontWeight.Normal else FontWeight.SemiBold)
+                                Text(notification.hora, style = MaterialTheme.typography.labelSmall, color = Ink.copy(alpha = .55f))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (notifications.any { !it.leida_bool }) {
+                TextButton(onClick = onMarkRead) { Text("Marcar leídas", color = MunicipalRed) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+    )
 }
 
 @Composable
 private fun PageFrame(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(Modifier.width(4.dp).height(25.dp), color = MunicipalRed, shape = RoundedCornerShape(4.dp)) {}
+            Text(title, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }

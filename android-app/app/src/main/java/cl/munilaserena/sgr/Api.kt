@@ -126,11 +126,23 @@ data class CommitmentCreate(
 )
 data class EvidenceDecision(val decision: String, val observacion: String = "")
 data class ReviewResult(val id: Int, val decision: String, val estado_evidencia: String, val estado_actividad: String)
+data class SgrNotification(
+    val id: Int = 0,
+    val tipo: String = "",
+    val mensaje: String = "",
+    val url: String = "",
+    val creada: String = "",
+    val hora: String = "",
+    val leida_bool: Boolean = false,
+)
+data class NotificationsReadResult(val actualizadas: Int = 0)
 
 interface SgrApi {
     @POST("api/token/") suspend fun login(@Body credentials: Credentials): Tokens
     @POST("api/token/refresh/") suspend fun refresh(@Body token: Map<String, String>): Tokens
     @GET("api/me/") suspend fun profile(): UserProfile
+    @GET("api/notificaciones/") suspend fun notifications(): List<SgrNotification>
+    @POST("api/notificaciones/marcar-leidas/") suspend fun markNotificationsRead(): NotificationsReadResult
     @GET("api/periodo-actual/") suspend fun currentPeriod(): PeriodResponse
     @GET("api/actividades/") suspend fun activities(): List<ActivityRecord>
     @Multipart
