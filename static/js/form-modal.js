@@ -12,6 +12,7 @@
 
     const closeDialog = (refresh = false) => {
         if (dialog.open) dialog.close();
+        frame.style.visibility = '';
         frame.src = 'about:blank';
         hasLoadedForm = false;
         if (refresh) window.location.reload();
@@ -46,6 +47,19 @@
             const frameDocument = frame.contentDocument;
             if (frameDocument?.body) {
                 frameDocument.body.classList.add('modal-form-view');
+                frameDocument.addEventListener('submit', (event) => {
+                    const target = event.target.getAttribute('target');
+                    if (!target || target === '_self') frame.style.visibility = 'hidden';
+                }, true);
+                frameDocument.addEventListener('click', (event) => {
+                    const link = event.target.closest('a[href]');
+                    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+                    const destination = new URL(link.href, frameDocument.location.href);
+                    if (destination.origin === frameDocument.location.origin
+                        && destination.pathname !== frameDocument.location.pathname) {
+                        frame.style.visibility = 'hidden';
+                    }
+                }, true);
                 if (!frameDocument.getElementById('modal-form-view-styles')) {
                     const style = frameDocument.createElement('style');
                     style.id = 'modal-form-view-styles';
@@ -81,11 +95,16 @@
 
         if (!hasLoadedForm) {
             hasLoadedForm = true;
+            frame.style.visibility = '';
             return;
         }
         try {
             const currentPath = frame.contentWindow.location.pathname;
-            if (currentPath !== sourcePath) closeDialog(true);
+            if (currentPath !== sourcePath) {
+                closeDialog(true);
+            } else {
+                frame.style.visibility = '';
+            }
         } catch {
             closeDialog();
         }
