@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -49,7 +50,7 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 
 private val Forest = Color(0xFF176B5B)
-private val MunicipalRed = Color(0xFFB51F32)
+private val MunicipalRed = Color(0xFFD61600)
 private val Ink = Color(0xFF1F2D2A)
 private val Canvas = Color(0xFFF4F7F5)
 private val Orange = Color(0xFFD87932)
@@ -167,17 +168,18 @@ private fun LoginScreen(error: String?, busy: Boolean, onRecover: () -> Unit, on
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.size(width = 190.dp, height = 132.dp),
+                modifier = Modifier.fillMaxWidth(.9f).height(132.dp),
                 shape = RoundedCornerShape(14.dp),
                 color = Color.White,
                 shadowElevation = 4.dp,
             ) {
-                Box(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.padding(horizontal = 24.dp, vertical = 22.dp), contentAlignment = Alignment.Center) {
                     Image(
                         painter = painterResource(R.drawable.la_serena),
                         contentDescription = "Municipalidad de La Serena",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit,
+                        colorFilter = ColorFilter.tint(MunicipalRed),
                     )
                 }
             }
@@ -215,7 +217,7 @@ private fun LoginScreen(error: String?, busy: Boolean, onRecover: () -> Unit, on
                     cursorColor = MunicipalRed,
                 ),
             )
-            TextButton(onClick = onRecover, modifier = Modifier.align(Alignment.End)) {
+            TextButton(onClick = onRecover, modifier = Modifier.fillMaxWidth()) {
                 Text("Recuperar contraseña", color = MunicipalRed, fontWeight = FontWeight.Medium)
             }
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -289,7 +291,13 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
         bottomBar = {
             NavigationBar(containerColor = Color.White) {
                 StaffTab.entries.forEach { item ->
-                    NavigationBarItem(selected = tab == item, onClick = { tab = item }, icon = { Icon(item.icon, contentDescription = item.label) }, label = { Text(item.label) })
+                    NavigationBarItem(
+                        selected = tab == item,
+                        onClick = { tab = item },
+                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        label = { Text(item.label) },
+                        colors = municipalNavigationColors(),
+                    )
                 }
             }
         },
@@ -376,12 +384,12 @@ private fun ActivityRows(activities: List<ActivityRecord>, onActivityClick: (Act
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(activity.fecha_actividad, style = MaterialTheme.typography.labelMedium, color = Ink.copy(alpha = .6f))
-                        StatePill(activity.estado)
+                        StatePill(activity.estado, isCommitment = false)
                     }
                     Text(activity.descripcion, fontWeight = FontWeight.SemiBold)
                     Text(activity.accion, color = Ink.copy(alpha = .7f), style = MaterialTheme.typography.bodySmall)
                     if (activity.codigo_evidencia.isNotBlank()) Text(activity.codigo_evidencia, color = Forest, style = MaterialTheme.typography.labelSmall)
-                    if (canAttachEvidence) Text("Toca para adjuntar evidencia", color = Color(0xFFB51F32), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    if (canAttachEvidence) Text("Toca para adjuntar evidencia", color = MunicipalRed, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -463,12 +471,12 @@ private fun ActivityEvidenceScreen(
     }
 
     PageFrame("Detalle de actividad") {
-        TextButton(onClick = onBack) { Text("‹ Volver a actividades", color = Color(0xFFB51F32)) }
+        TextButton(onClick = onBack) { Text("‹ Volver a actividades", color = MunicipalRed) }
         Surface(shape = RoundedCornerShape(8.dp), color = Color.White, tonalElevation = 1.dp) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(activity.fecha_actividad, color = Ink.copy(alpha = .65f), style = MaterialTheme.typography.labelMedium)
-                    StatePill(activity.estado)
+                    StatePill(activity.estado, isCommitment = false)
                 }
                 Text(activity.descripcion, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(activity.accion, color = Ink.copy(alpha = .7f))
@@ -488,16 +496,16 @@ private fun ActivityEvidenceScreen(
                 enabled = !uploading,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB51F32)),
+                colors = ButtonDefaults.buttonColors(containerColor = MunicipalRed),
             ) { Text("Tomar foto") }
             OutlinedButton(
                 onClick = { galleryPicker.launch("image/*") },
                 enabled = !uploading,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(8.dp),
-            ) { Text("Elegir imagen del celular", color = Color(0xFFB51F32)) }
+            ) { Text("Elegir imagen del celular", color = MunicipalRed) }
             if (uploading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color(0xFFB51F32))
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MunicipalRed)
                 Text("Subiendo evidencia…", style = MaterialTheme.typography.bodySmall)
             }
             if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -589,7 +597,7 @@ private fun CommitmentCard(item: Commitment) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(item.folio.ifBlank { "Compromiso #${item.id}" }, color = Forest, fontWeight = FontWeight.SemiBold)
-                StatePill(item.estado_label.ifBlank { item.estado })
+                StatePill(item.estado, isCommitment = true)
             }
             Text(item.solicitante_nombre.ifBlank { item.solicitante }, fontWeight = FontWeight.Bold)
             Text(item.observacion.orEmpty().ifBlank { "Sin descripción" }, color = Ink.copy(alpha = .75f))
@@ -629,7 +637,13 @@ private fun DelegateShell(api: SgrApi, store: SessionStore, user: UserProfile, o
         bottomBar = {
             NavigationBar(containerColor = Color.White) {
                 DelegateTab.entries.forEach { item ->
-                    NavigationBarItem(selected = tab == item, onClick = { tab = item }, icon = { Icon(item.icon, contentDescription = item.label) }, label = { Text(item.label) })
+                    NavigationBarItem(
+                        selected = tab == item,
+                        onClick = { tab = item },
+                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        label = { Text(item.label) },
+                        colors = municipalNavigationColors(),
+                    )
                 }
             }
         },
@@ -814,22 +828,39 @@ private fun PeriodBanner(period: PeriodInfo?) {
 }
 
 @Composable
-private fun StatePill(rawState: String) {
+private fun municipalNavigationColors() = NavigationBarItemDefaults.colors(
+    selectedIconColor = MunicipalRed,
+    selectedTextColor = MunicipalRed,
+    unselectedIconColor = MunicipalRed.copy(alpha = .72f),
+    unselectedTextColor = MunicipalRed.copy(alpha = .82f),
+    indicatorColor = MunicipalRed.copy(alpha = .10f),
+)
+
+@Composable
+private fun StatePill(rawState: String, isCommitment: Boolean = false) {
     val state = rawState.lowercase()
     val label = when (state) {
         "validada", "realizado", "aprobada" -> "Realizada"
-        "en_proceso", "en_correccion" -> "En proceso"
+        "en_correccion" -> "En corrección"
+        "en_proceso" -> "En proceso"
         "rechazada" -> "Rechazada"
         "revision" -> "En revisión"
+        "ingresado" -> "Ingresado"
         else -> "Pendiente"
     }
-    val tint = when (state) {
-        "validada", "realizado", "aprobada" -> Forest
-        "en_proceso", "en_correccion" -> Color(0xFF638B55)
-        "rechazada" -> Color(0xFFAD4D3D)
-        else -> Orange
+    val (tint, background) = when {
+        state in setOf("validada", "realizado", "aprobada") -> Color(0xFF16A34A) to Color(0x1416A34A)
+        state == "rechazada" -> Color(0xFFDC2626) to Color(0x14DC2626)
+        state == "en_correccion" || (isCommitment && state in setOf("pendiente", "revision")) -> {
+            Color(0xFFB45309) to Color(0x19F59E0B)
+        }
+        else -> MunicipalRed to MunicipalRed.copy(alpha = .08f)
     }
-    Surface(shape = RoundedCornerShape(50), color = tint.copy(alpha = .1f)) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = background,
+        border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = .18f)),
+    ) {
         Text(label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = tint, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
     }
 }
