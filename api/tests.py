@@ -152,6 +152,38 @@ class ApiSecurityTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Compromiso.objects.filter(delegacion=delegation).exists())
 
+    def test_commitment_api_can_be_scoped_to_a_single_period(self):
+        delegation = Delegacion.objects.create(nombre='Delegación filtro periodo', codigo='PER-FILTRO')
+        current = Compromiso.objects.create(
+            periodo=self.periodo,
+            delegacion=delegation,
+            solicitante='Solicitante actual',
+            responsable=self.funcionario,
+            fecha_comprometida=date(2026, 3, 10),
+            observacion='Del periodo abierto',
+        )
+        previous_period = Periodo.objects.create(
+            fecha_inicio=date(2025, 10, 1), fecha_termino=date(2025, 12, 31),
+            dias_computables=65, estado='cerrado',
+        )
+        previous_period.estado = 'cerrado'
+        previous_period.save(update_fields=['estado'])
+        previous = Compromiso.objects.create(
+            periodo=previous_period,
+            delegacion=delegation,
+            solicitante='Solicitante antiguo',
+            responsable=self.funcionario,
+            fecha_comprometida=date(2025, 12, 10),
+            observacion='De un periodo cerrado',
+        )
+        self._authenticate(self.funcionario)
+
+        response = self.client.get('/api/compromisos/', {'periodo': self.periodo.pk})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [current.pk])
+        self.assertNotIn(previous.pk, [item['id'] for item in response.data])
+
     def test_mobile_person_search_requires_auth_and_returns_matching_people(self):
         delegation = Delegacion.objects.create(nombre='Delegación personas móvil', codigo='PERS-MOV')
         self.funcionario.delegacion = delegation

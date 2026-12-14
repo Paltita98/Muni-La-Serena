@@ -162,7 +162,7 @@ interface SgrApi {
         @Path("id") activityId: Int,
         @Part evidence: MultipartBody.Part,
     ): ActivityRecord
-    @GET("api/compromisos/") suspend fun commitments(): List<Commitment>
+    @GET("api/compromisos/") suspend fun commitments(@Query("periodo") periodId: Int): List<Commitment>
     @GET("api/movil/personas/") suspend fun searchPeople(@Query("q") query: String): List<PersonSearchResult>
     @POST("api/compromisos/") suspend fun createCommitment(@Body commitment: CommitmentCreate): Commitment
     @GET("api/movil/tubo/") suspend fun tubeSummary(): TubeSummary

@@ -543,6 +543,10 @@ class CompromisoViewSet(viewsets.ModelViewSet):
             deleg_ids = user_delegation_ids(user)
             qs = qs.filter(Q(responsable=user) | Q(delegacion_id__in=deleg_ids))
 
+        periodo_id = (self.request.query_params.get('periodo') or '').strip()
+        if periodo_id:
+            qs = qs.filter(periodo_id=periodo_id) if periodo_id.isdigit() else qs.none()
+
         estado = self.request.query_params.get('estado')
         if estado:
             qs = qs.filter(estado=estado)

@@ -286,7 +286,7 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
         runCatching {
             val active = api.currentPeriod().periodo
             val activityList = api.activities()
-            val commitmentList = api.commitments()
+            val commitmentList = if (active == null) emptyList() else api.commitments(active.id)
             Triple(active, activityList, commitmentList)
         }.onSuccess { (active, activityList, commitmentList) ->
             period = active
