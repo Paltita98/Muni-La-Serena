@@ -450,7 +450,7 @@ class CompromisoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Compromiso
         fields = (
-            'id', 'folio', 'titulo', 'delegacion', 'delegacion_nombre',
+            'id', 'folio', 'titulo', 'delegacion', 'delegacion_nombre', 'periodo',
             'persona', 'nuevo_rut', 'nuevo_nombre', 'nuevo_telefono',
             'solicitante', 'solicitante_nombre', 'rut_solicitante', 'solicitante_rut',
             'territorio', 'area_apoyo', 'responsable', 'responsable_nombre',
@@ -458,7 +458,7 @@ class CompromisoSerializer(serializers.ModelSerializer):
             'observacion', 'fecha_registro', 'evidencias_count', 'evidencias', 'historial',
         )
         read_only_fields = (
-            'id', 'folio', 'delegacion_nombre', 'responsable', 'responsable_nombre',
+            'id', 'folio', 'delegacion_nombre', 'periodo', 'responsable', 'responsable_nombre',
             'solicitante_nombre', 'solicitante_rut', 'estado_label', 'esta_vencido',
             'fecha_registro', 'evidencias_count', 'evidencias', 'historial',
         )

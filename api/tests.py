@@ -209,6 +209,8 @@ class ApiSecurityTests(TestCase):
 
         self.assertEqual(existing_response.status_code, 201, existing_response.data)
         self.assertEqual(new_response.status_code, 201, new_response.data)
+        self.assertEqual(existing_response.data['periodo'], self.periodo.pk)
+        self.assertEqual(new_response.data['periodo'], self.periodo.pk)
         self.assertEqual(invalid_rut_response.status_code, 400)
         self.assertEqual(Compromiso.objects.get(pk=existing_response.data['id']).persona, person)
         created = Compromiso.objects.get(pk=new_response.data['id'])

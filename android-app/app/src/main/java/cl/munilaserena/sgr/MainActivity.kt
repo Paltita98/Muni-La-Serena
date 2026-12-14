@@ -344,7 +344,16 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
                 StaffTab.HOME -> StaffHome(user, period, activities, loading, message, onRefresh = { scope.launch { reload() } }, onActivityClick = { selectedActivity = it })
                 StaffTab.ACTIVITIES -> ActivityList(activities, loading, message, onActivityClick = { selectedActivity = it })
                 StaffTab.COMMITMENTS -> CommitmentList(
-                    commitments, loading, message, user, onCreated = { scope.launch { reload(); tab = StaffTab.COMMITMENTS } },
+                    commitments,
+                    loading,
+                    message,
+                    user,
+                    onCreated = { created ->
+                        commitments = (listOf(created) + commitments.filterNot { it.id == created.id })
+                            .filter { period != null && it.periodo == period?.id }
+                        tab = StaffTab.COMMITMENTS
+                        scope.launch { reload() }
+                    },
                     api = api,
                 )
                 StaffTab.PROFILE -> ProfileScreen(user, onLogout)
@@ -539,7 +548,7 @@ private fun CommitmentList(
     loading: Boolean,
     message: String?,
     user: UserProfile,
-    onCreated: () -> Unit,
+    onCreated: (Commitment) -> Unit,
     api: SgrApi,
 ) {
     var showForm by remember { mutableStateOf(false) }
@@ -574,7 +583,7 @@ private fun CommitmentList(
                 saving = true
                 runCatching {
                     api.createCommitment(form)
-                }.onSuccess { showForm = false; error = null; onCreated() }
+                }.onSuccess { created -> showForm = false; error = null; onCreated(created) }
                     .onFailure { error = it.toReadableMessage() }
                 saving = false
             }
