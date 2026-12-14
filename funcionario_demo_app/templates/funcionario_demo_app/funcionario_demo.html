@@ -50,7 +50,7 @@
                     <input type="text" placeholder="Buscar ID de actividad o compromiso..." class="w-full bg-gray-100 text-sm rounded-full pl-4 pr-10 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
                     <span class="absolute right-3 top-2 text-gray-400">🔍</span>
                 </div>
-                <div class="flex items-center space-x-6">
+                <div class="flex w-full items-center justify-end space-x-6 sm:w-auto">
                     {% include 'main/_notification_bell.html' %}
                 </div>
             </header>
@@ -59,19 +59,19 @@
             <div class="p-8 space-y-6">
                 
                 <!-- HEADER & ACTIONS -->
-                <div class="flex justify-between items-end">
+                <div class="flex flex-col items-start gap-4">
                     <div>
                         <h1 class="text-2xl font-bold text-gray-900">Ficha Personal y Desempeño</h1>
                         <p class="text-sm text-gray-500 mt-1">Delegación: {{ funcionario.delegacion|default:"Sin delegación" }} | Cargo: {{ funcionario.cargo|default:"Sin cargo" }}</p>
                     </div>
-                    <div class="flex space-x-3">
-                        <a href="{% url 'nueva_atencion_social_view' %}" class="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition shadow-sm inline-flex items-center">
+                    <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+                        <a href="{% url 'nueva_atencion_social_view' %}" class="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition shadow-sm inline-flex items-center justify-center">
                             🤝 Registrar Atención Social
                         </a>
-                        <a href="{% url 'nuevo_compromiso_view' %}" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-700 transition shadow-sm inline-flex items-center">
+                        <a href="{% url 'nuevo_compromiso_view' %}" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-700 transition shadow-sm inline-flex items-center justify-center">
                             📅 Nuevo Compromiso
                         </a>
-                        <a href="{% url 'registrar_actividad_view' %}" class="brand-button px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm inline-flex items-center">
+                        <a href="{% url 'registrar_actividad_view' %}" class="brand-button px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm inline-flex items-center justify-center">
                             + Registrar Actividad
                         </a>
                     </div>
@@ -148,12 +148,14 @@
             </div>
         </main>
     </div>
-    <aside class="fixed bottom-4 right-4 z-40 w-[min(20rem,calc(100vw-2rem))] rounded-lg border border-amber-200 bg-white shadow-lg" aria-label="Felicitaciones recibidas">
-        <div class="flex items-center justify-between border-b border-amber-100 px-4 py-3">
-            <h2 class="text-sm font-bold text-gray-900">Mis felicitaciones</h2>
-            <span class="text-xs font-semibold text-amber-800">{{ felicitaciones|length }}/3 estrellas</span>
-        </div>
-        <div class="flex items-center justify-center gap-3 px-4 py-3">
+    <aside class="fixed bottom-4 right-4 z-40 w-auto max-w-[calc(100vw-2rem)] rounded-lg border border-amber-200 bg-white shadow-lg" aria-label="Felicitaciones recibidas">
+        <details class="group">
+            <summary class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                <span class="text-sm font-bold text-gray-900">Mis felicitaciones</span>
+                <span class="text-xs font-semibold text-amber-800">{{ felicitaciones|length }}/3 estrellas</span>
+                <span class="text-xs text-gray-500 transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="flex items-center justify-center gap-3 border-t border-amber-100 px-4 py-3">
             {% for felicitacion in felicitaciones %}
                 <details class="relative">
                     <summary class="cursor-pointer list-none text-3xl leading-none text-amber-500 hover:scale-110 focus:outline-none focus:ring-2 focus:ring-amber-400" aria-label="Ver felicitación {{ forloop.counter }}">★</summary>
@@ -166,7 +168,8 @@
             {% if felicitaciones|length < 1 %}<span class="text-3xl leading-none text-gray-300" aria-label="Estrella pendiente">☆</span>{% endif %}
             {% if felicitaciones|length < 2 %}<span class="text-3xl leading-none text-gray-300" aria-label="Estrella pendiente">☆</span>{% endif %}
             {% if felicitaciones|length < 3 %}<span class="text-3xl leading-none text-gray-300" aria-label="Estrella pendiente">☆</span>{% endif %}
-        </div>
+            </div>
+        </details>
     </aside>
     <script>
         const progressBar = document.getElementById('meta-progress-bar');

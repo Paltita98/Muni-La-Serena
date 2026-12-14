@@ -32,116 +32,117 @@
 23        android:extractNativeLibs="false"
 24        android:label="SGR Móvil"
 24-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:6:9-34
-25        android:theme="@style/Theme.SGRMovil"
-25-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:7:9-46
-26        android:usesCleartextTraffic="true" >
-26-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:8:9-64
-27        <provider
-28            android:name="androidx.core.content.FileProvider"
-28-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:10:13-62
-29            android:authorities="cl.munilaserena.sgr.fileprovider"
-29-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:11:13-64
-30            android:exported="false"
-30-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:12:13-37
-31            android:grantUriPermissions="true" >
-31-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:13:13-47
-32            <meta-data
-32-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:14:13-16:54
-33                android:name="android.support.FILE_PROVIDER_PATHS"
-33-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:15:17-67
-34                android:resource="@xml/file_paths" />
-34-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:16:17-51
-35        </provider>
-36
-37        <activity
-37-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:18:9-25:20
-38            android:name="cl.munilaserena.sgr.MainActivity"
-38-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:19:13-41
-39            android:exported="true" >
-39-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:20:13-36
-40            <intent-filter>
-40-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:21:13-24:29
-41                <action android:name="android.intent.action.MAIN" />
-41-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:22:17-69
-41-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:22:25-66
-42
-43                <category android:name="android.intent.category.LAUNCHER" />
-43-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:23:17-77
-43-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:23:27-74
-44            </intent-filter>
-45        </activity>
-46        <activity
-46-->[androidx.compose.ui:ui-tooling-android:1.7.8] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\ae671e1bbb42d40067ce3b5daa348902\transformed\ui-tooling-release\AndroidManifest.xml:23:9-25:39
-47            android:name="androidx.compose.ui.tooling.PreviewActivity"
-47-->[androidx.compose.ui:ui-tooling-android:1.7.8] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\ae671e1bbb42d40067ce3b5daa348902\transformed\ui-tooling-release\AndroidManifest.xml:24:13-71
-48            android:exported="true" />
-48-->[androidx.compose.ui:ui-tooling-android:1.7.8] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\ae671e1bbb42d40067ce3b5daa348902\transformed\ui-tooling-release\AndroidManifest.xml:25:13-36
-49
-50        <provider
-50-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:24:9-32:20
-51            android:name="androidx.startup.InitializationProvider"
-51-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:25:13-67
-52            android:authorities="cl.munilaserena.sgr.androidx-startup"
-52-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:26:13-68
-53            android:exported="false" >
-53-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:27:13-37
-54            <meta-data
-54-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
-55                android:name="androidx.emoji2.text.EmojiCompatInitializer"
-55-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:30:17-75
-56                android:value="androidx.startup" />
-56-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:31:17-49
-57            <meta-data
-57-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\a0053d1e28da41aa0054dee1f4b57cb5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:29:13-31:52
-58                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
-58-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\a0053d1e28da41aa0054dee1f4b57cb5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:30:17-78
-59                android:value="androidx.startup" />
-59-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\a0053d1e28da41aa0054dee1f4b57cb5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:31:17-49
-60            <meta-data
-60-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:29:13-31:52
-61                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
-61-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:30:17-85
-62                android:value="androidx.startup" />
-62-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:31:17-49
-63        </provider>
-64
-65        <receiver
-65-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:34:9-52:20
-66            android:name="androidx.profileinstaller.ProfileInstallReceiver"
-66-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:35:13-76
-67            android:directBootAware="false"
-67-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:36:13-44
-68            android:enabled="true"
-68-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:37:13-35
-69            android:exported="true"
-69-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:38:13-36
-70            android:permission="android.permission.DUMP" >
-70-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:39:13-57
-71            <intent-filter>
-71-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:40:13-42:29
-72                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
-72-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:17-91
-72-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:25-88
-73            </intent-filter>
-74            <intent-filter>
-74-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:43:13-45:29
-75                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
-75-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:17-85
-75-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:25-82
-76            </intent-filter>
-77            <intent-filter>
-77-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:46:13-48:29
-78                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
-78-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:17-88
-78-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:25-85
-79            </intent-filter>
-80            <intent-filter>
-80-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:49:13-51:29
-81                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
-81-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:17-95
-81-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:25-92
-82            </intent-filter>
-83        </receiver>
-84    </application>
-85
-86</manifest>
+25        android:testOnly="true"
+26        android:theme="@style/Theme.SGRMovil"
+26-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:7:9-46
+27        android:usesCleartextTraffic="true" >
+27-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:8:9-64
+28        <provider
+29            android:name="androidx.core.content.FileProvider"
+29-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:10:13-62
+30            android:authorities="cl.munilaserena.sgr.fileprovider"
+30-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:11:13-64
+31            android:exported="false"
+31-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:12:13-37
+32            android:grantUriPermissions="true" >
+32-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:13:13-47
+33            <meta-data
+33-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:14:13-16:54
+34                android:name="android.support.FILE_PROVIDER_PATHS"
+34-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:15:17-67
+35                android:resource="@xml/file_paths" />
+35-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:16:17-51
+36        </provider>
+37
+38        <activity
+38-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:18:9-25:20
+39            android:name="cl.munilaserena.sgr.MainActivity"
+39-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:19:13-41
+40            android:exported="true" >
+40-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:20:13-36
+41            <intent-filter>
+41-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:21:13-24:29
+42                <action android:name="android.intent.action.MAIN" />
+42-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:22:17-69
+42-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:22:25-66
+43
+44                <category android:name="android.intent.category.LAUNCHER" />
+44-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:23:17-77
+44-->C:\Users\Ivan\Documents\Muni La Serena\android-app\app\src\main\AndroidManifest.xml:23:27-74
+45            </intent-filter>
+46        </activity>
+47        <activity
+47-->[androidx.compose.ui:ui-tooling-android:1.7.8] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\ae671e1bbb42d40067ce3b5daa348902\transformed\ui-tooling-release\AndroidManifest.xml:23:9-25:39
+48            android:name="androidx.compose.ui.tooling.PreviewActivity"
+48-->[androidx.compose.ui:ui-tooling-android:1.7.8] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\ae671e1bbb42d40067ce3b5daa348902\transformed\ui-tooling-release\AndroidManifest.xml:24:13-71
+49            android:exported="true" />
+49-->[androidx.compose.ui:ui-tooling-android:1.7.8] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\ae671e1bbb42d40067ce3b5daa348902\transformed\ui-tooling-release\AndroidManifest.xml:25:13-36
+50
+51        <provider
+51-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:24:9-32:20
+52            android:name="androidx.startup.InitializationProvider"
+52-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:25:13-67
+53            android:authorities="cl.munilaserena.sgr.androidx-startup"
+53-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:26:13-68
+54            android:exported="false" >
+54-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:27:13-37
+55            <meta-data
+55-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
+56                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+56-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:30:17-75
+57                android:value="androidx.startup" />
+57-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\56a3fafb523bc4941d47ba232b83bdb9\transformed\emoji2-1.3.0\AndroidManifest.xml:31:17-49
+58            <meta-data
+58-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\a0053d1e28da41aa0054dee1f4b57cb5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:29:13-31:52
+59                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+59-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\a0053d1e28da41aa0054dee1f4b57cb5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:30:17-78
+60                android:value="androidx.startup" />
+60-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\a0053d1e28da41aa0054dee1f4b57cb5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:31:17-49
+61            <meta-data
+61-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:29:13-31:52
+62                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+62-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:30:17-85
+63                android:value="androidx.startup" />
+63-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:31:17-49
+64        </provider>
+65
+66        <receiver
+66-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:34:9-52:20
+67            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+67-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:35:13-76
+68            android:directBootAware="false"
+68-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:36:13-44
+69            android:enabled="true"
+69-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:37:13-35
+70            android:exported="true"
+70-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:38:13-36
+71            android:permission="android.permission.DUMP" >
+71-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:39:13-57
+72            <intent-filter>
+72-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:40:13-42:29
+73                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+73-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:17-91
+73-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:25-88
+74            </intent-filter>
+75            <intent-filter>
+75-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:43:13-45:29
+76                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+76-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:17-85
+76-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:25-82
+77            </intent-filter>
+78            <intent-filter>
+78-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:46:13-48:29
+79                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+79-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:17-88
+79-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:25-85
+80            </intent-filter>
+81            <intent-filter>
+81-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:49:13-51:29
+82                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+82-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:17-95
+82-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\Ivan\.gradle\caches\8.14.8\transforms\1d2fbd36f3667093f2eb87caff14c7ac\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:25-92
+83            </intent-filter>
+84        </receiver>
+85    </application>
+86
+87</manifest>

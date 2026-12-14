@@ -22,6 +22,7 @@
         android:debuggable="true"
         android:extractNativeLibs="false"
         android:label="SGR Móvil"
+        android:testOnly="true"
         android:theme="@style/Theme.SGRMovil"
         android:usesCleartextTraffic="true" >
         <provider

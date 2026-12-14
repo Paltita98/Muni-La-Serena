@@ -768,7 +768,9 @@ button:hover {
   }
 
   .page-shell main > header > .flex {
+    width: 100%;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 0.5rem;
   }
 
