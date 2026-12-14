@@ -17,7 +17,7 @@ from drf_spectacular.utils import extend_schema, extend_schema_view
 
 from admin_demo_app.models import (
     Actividad, AtencionSocial, CatalogoTipo, Compromiso, CompromisoEvidencia,
-    Delegacion, Evidencia, ItemMedicion, Notificacion, Periodo, Validacion,
+    Delegacion, Evidencia, ItemMedicion, Notificacion, Periodo, PersonaUsuaria, Validacion,
 )
 from .permissions import (
     AdminOrActivityOwner, AdminWriteOrAuthenticatedRead, CompromisoAccessPermission,
@@ -291,6 +291,28 @@ class MeView(APIView):
     def get(self, request):
         serializer = UsuarioPerfilSerializer(request.user)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class PersonasMovilSearchView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        if not request.user.roles.filter(nombre__icontains='funcionario').exists():
+            return Response({'detail': 'La búsqueda de personas está disponible para funcionarios.'}, status=status.HTTP_403_FORBIDDEN)
+        query = (request.query_params.get('q') or '').strip()
+        if len(query) < 2:
+            return Response([], status=status.HTTP_200_OK)
+        personas = PersonaUsuaria.objects.filter(
+            Q(nombre__icontains=query)
+            | Q(rut__icontains=query)
+            | Q(referencia_anonima__icontains=query)
+        ).order_by('nombre', 'rut')[:10]
+        return Response([{
+            'id': persona.pk,
+            'nombre': persona.nombre or 'Persona sin nombre',
+            'rut': persona.rut or '',
+            'referencia': persona.referencia_anonima,
+        } for persona in personas], status=status.HTTP_200_OK)
 
 
 class PeriodoActualView(APIView):

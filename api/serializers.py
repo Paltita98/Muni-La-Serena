@@ -430,7 +430,13 @@ class CompromisoEvidenciaSerializer(serializers.ModelSerializer):
 class CompromisoSerializer(serializers.ModelSerializer):
     folio = serializers.SerializerMethodField()
     titulo = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    persona = serializers.PrimaryKeyRelatedField(
+        queryset=PersonaUsuaria.objects.all(), write_only=True, required=False, allow_null=True,
+    )
     rut_solicitante = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    nuevo_rut = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=12)
+    nuevo_nombre = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=150)
+    nuevo_telefono = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=20)
     delegacion_nombre = serializers.CharField(source='delegacion.nombre', read_only=True)
     responsable_nombre = serializers.SerializerMethodField()
     solicitante_nombre = serializers.CharField(source='solicitante_display', read_only=True)
@@ -445,6 +451,7 @@ class CompromisoSerializer(serializers.ModelSerializer):
         model = Compromiso
         fields = (
             'id', 'folio', 'titulo', 'delegacion', 'delegacion_nombre',
+            'persona', 'nuevo_rut', 'nuevo_nombre', 'nuevo_telefono',
             'solicitante', 'solicitante_nombre', 'rut_solicitante', 'solicitante_rut',
             'territorio', 'area_apoyo', 'responsable', 'responsable_nombre',
             'fecha_comprometida', 'estado', 'estado_label', 'esta_vencido',
@@ -457,10 +464,39 @@ class CompromisoSerializer(serializers.ModelSerializer):
         )
 
     def validate(self, attrs):
+        from admin_demo_app.validators import validate_chilean_rut
+
         delegation = attrs.get('delegacion') or (self.instance.delegacion if self.instance else None)
         user = self.context['request'].user
         if delegation and not is_api_admin(user) and delegation.pk not in user_delegation_ids(user):
             raise PermissionDenied('No puedes registrar compromisos en otra delegación.')
+
+        if self.instance is None:
+            persona = attrs.get('persona')
+            rut = (attrs.pop('nuevo_rut', '') or attrs.pop('rut_solicitante', '') or '').strip().replace('.', '').upper()
+            nombre = (attrs.pop('nuevo_nombre', '') or '').strip()
+            telefono = (attrs.pop('nuevo_telefono', '') or '').strip()
+            if persona:
+                attrs['solicitante'] = persona.nombre.strip() or persona.referencia_anonima
+            else:
+                if not rut:
+                    raise serializers.ValidationError({'nuevo_rut': 'Ingresa el RUT o selecciona una persona existente.'})
+                try:
+                    validate_chilean_rut(rut)
+                except Exception as error:
+                    raise serializers.ValidationError({'nuevo_rut': str(error)}) from error
+                persona_existente = PersonaUsuaria.buscar_por_rut(rut)
+                if persona_existente:
+                    attrs['persona'] = persona_existente
+                    attrs['solicitante'] = persona_existente.nombre.strip() or persona_existente.referencia_anonima
+                else:
+                    if not nombre:
+                        raise serializers.ValidationError({'nuevo_nombre': 'Ingresa el nombre de la persona.'})
+                    if not telefono:
+                        raise serializers.ValidationError({'nuevo_telefono': 'Ingresa el teléfono de la persona.'})
+                    attrs['rut_solicitante'] = rut
+                    attrs['nuevo_nombre'] = nombre
+                    attrs['nuevo_telefono'] = telefono
         return attrs
 
     def get_folio(self, obj):
@@ -485,6 +521,9 @@ class CompromisoSerializer(serializers.ModelSerializer):
 
         titulo = (validated_data.pop('titulo', '') or '').strip()
         rut_solicitante = (validated_data.pop('rut_solicitante', '') or '').strip()
+        persona = validated_data.pop('persona', None)
+        nuevo_nombre = (validated_data.pop('nuevo_nombre', '') or '').strip()
+        nuevo_telefono = (validated_data.pop('nuevo_telefono', '') or '').strip()
         observacion_raw = (validated_data.get('observacion') or '').strip()
         if titulo and not observacion_raw.startswith(titulo):
             validated_data['observacion'] = f'{titulo}\n{observacion_raw}'.strip() if observacion_raw else titulo
@@ -492,11 +531,11 @@ class CompromisoSerializer(serializers.ModelSerializer):
         user = self.context['request'].user
         periodo = Periodo.objects.filter(estado='abierto').order_by('-fecha_inicio').first()
 
-        persona = None
-        if rut_solicitante:
+        if persona is None and rut_solicitante:
             persona = PersonaUsuaria.crear_con_referencia_incremental(
                 rut=rut_solicitante,
-                nombre=validated_data.get('solicitante', ''),
+                nombre=nuevo_nombre,
+                telefono=nuevo_telefono,
             )
 
         compromiso = Compromiso.objects.create(

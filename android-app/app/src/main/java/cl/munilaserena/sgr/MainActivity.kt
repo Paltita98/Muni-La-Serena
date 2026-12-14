@@ -1,6 +1,7 @@
 package cl.munilaserena.sgr
 
 import android.os.Bundle
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.net.Uri
 import java.io.File
@@ -54,6 +55,23 @@ private val MunicipalRed = Color(0xFFD61600)
 private val Ink = Color(0xFF1F2D2A)
 private val Canvas = Color(0xFFF4F7F5)
 private val Orange = Color(0xFFD87932)
+
+private fun isValidChileanRut(value: String): Boolean {
+    val normalized = value.trim().replace(".", "").uppercase()
+    val match = Regex("^(\\d{7,8})-([\\dK])$").matchEntire(normalized) ?: return false
+    val number = match.groupValues[1]
+    val suppliedDigit = match.groupValues[2]
+    val total = number.reversed().mapIndexed { index, digit ->
+        digit.digitToInt() * (index % 6 + 2)
+    }.sum()
+    val remainder = 11 - total % 11
+    val expectedDigit = when (remainder) {
+        11 -> "0"
+        10 -> "K"
+        else -> remainder.toString()
+    }
+    return suppliedDigit == expectedDigit
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -546,15 +564,16 @@ private fun CommitmentList(
     }
     if (showForm) CommitmentDialog(
         delegationId = user.delegacion_id,
+        delegationName = user.delegacion_nombre,
+        api = api,
         error = error,
         saving = saving,
         onDismiss = { showForm = false },
-        onSave = { requester, dueDate, territory, description ->
+        onSave = { form ->
             scope.launch {
                 saving = true
                 runCatching {
-                    val id = user.delegacion_id ?: throw IllegalStateException("Tu perfil no tiene una delegación asignada.")
-                    api.createCommitment(CommitmentCreate(id, requester, dueDate, territory, description))
+                    api.createCommitment(form)
                 }.onSuccess { showForm = false; error = null; onCreated() }
                     .onFailure { error = it.toReadableMessage() }
                 saving = false
@@ -564,30 +583,200 @@ private fun CommitmentList(
 }
 
 @Composable
-private fun CommitmentDialog(delegationId: Int?, error: String?, saving: Boolean, onDismiss: () -> Unit, onSave: (String, String, String, String) -> Unit) {
-    var requester by remember { mutableStateOf("") }
+private fun CommitmentDialog(
+    delegationId: Int?,
+    delegationName: String,
+    api: SgrApi,
+    error: String?,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (CommitmentCreate) -> Unit,
+) {
+    val context = LocalContext.current
+    var personQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<PersonSearchResult>>(emptyList()) }
+    var searchMessage by remember { mutableStateOf<String?>(null) }
+    var selectedPerson by remember { mutableStateOf<PersonSearchResult?>(null) }
+    var newRut by remember { mutableStateOf("") }
+    var newName by remember { mutableStateOf("") }
+    var newPhone by remember { mutableStateOf("") }
+    var newPersonDialog by remember { mutableStateOf(false) }
     var dueDate by remember { mutableStateOf("") }
-    var territory by remember { mutableStateOf("") }
+    var territory by remember { mutableStateOf(delegationName) }
     var description by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(personQuery) {
+        val query = personQuery.trim()
+        searchResults = emptyList()
+        searchMessage = null
+        if (selectedPerson != null || query.length < 2) return@LaunchedEffect
+        kotlinx.coroutines.delay(300)
+        runCatching { api.searchPeople(query) }
+            .onSuccess { results ->
+                searchResults = results
+                if (results.isEmpty()) searchMessage = "No hay coincidencias. Puedes agregar una persona nueva."
+            }
+            .onFailure { searchMessage = it.toReadableMessage() }
+    }
+
+    val hasRequester = selectedPerson != null || (newRut.isNotBlank() && newName.isNotBlank() && newPhone.isNotBlank())
+    val canSave = !saving && delegationId != null && hasRequester && dueDate.isNotBlank() && description.isNotBlank()
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nuevo compromiso") },
+        title = { Text("Nuevo compromiso", color = MunicipalRed, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(requester, { requester = it }, label = { Text("Solicitante") }, singleLine = true)
-                OutlinedTextField(dueDate, { dueDate = it }, label = { Text("Fecha comprometida · AAAA-MM-DD") }, singleLine = true)
-                OutlinedTextField(territory, { territory = it }, label = { Text("Territorio o sector") }, singleLine = true)
-                OutlinedTextField(description, { description = it }, label = { Text("Descripción") }, minLines = 3)
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
+            ) {
+                Text("Persona solicitante", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                if (selectedPerson != null) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = MunicipalRed.copy(alpha = .07f)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(selectedPerson!!.nombre, fontWeight = FontWeight.SemiBold)
+                                Text(selectedPerson!!.rut.ifBlank { selectedPerson!!.referencia }, style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = .65f))
+                            }
+                            TextButton(onClick = { selectedPerson = null; personQuery = "" }) { Text("Cambiar", color = MunicipalRed) }
+                        }
+                    }
+                } else if (newRut.isNotBlank() && newName.isNotBlank() && newPhone.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = MunicipalRed.copy(alpha = .07f)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(newName, fontWeight = FontWeight.SemiBold)
+                                Text(newRut, style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = .65f))
+                            }
+                            TextButton(onClick = { newRut = ""; newName = ""; newPhone = "" }) { Text("Cambiar", color = MunicipalRed) }
+                        }
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = personQuery,
+                        onValueChange = { personQuery = it; selectedPerson = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Buscar por nombre o RUT") },
+                        placeholder = { Text("Escribe al menos 2 caracteres") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MunicipalRed, focusedLabelColor = MunicipalRed),
+                    )
+                    searchResults.forEach { person ->
+                        TextButton(
+                            onClick = {
+                                selectedPerson = person
+                                personQuery = ""
+                                searchResults = emptyList()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("${person.nombre} · ${person.rut.ifBlank { person.referencia }}", modifier = Modifier.fillMaxWidth(), color = Ink)
+                        }
+                    }
+                    if (searchMessage != null) Text(searchMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = .65f))
+                    TextButton(onClick = { newPersonDialog = true }, modifier = Modifier.align(Alignment.Start)) {
+                        Text("＋ Agregar persona nueva", color = MunicipalRed)
+                    }
+                }
+
+                OutlinedTextField(
+                    value = dueDate,
+                    onValueChange = {},
+                    readOnly = true,
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        val today = java.time.LocalDate.now()
+                        DatePickerDialog(context, { _, year, month, day ->
+                            dueDate = "%04d-%02d-%02d".format(year, month + 1, day)
+                        }, today.year, today.monthValue - 1, today.dayOfMonth).show()
+                    },
+                    label = { Text("Fecha comprometida *") },
+                    placeholder = { Text("Seleccionar fecha") },
+                    trailingIcon = { Text("▦", color = MunicipalRed, modifier = Modifier.padding(end = 14.dp)) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MunicipalRed, focusedLabelColor = MunicipalRed),
+                )
+                OutlinedTextField(
+                    value = delegationName,
+                    onValueChange = {},
+                    readOnly = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Delegación") },
+                )
+                OutlinedTextField(
+                    value = territory,
+                    onValueChange = { territory = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Territorio o sector") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Descripción del compromiso *") },
+                    minLines = 3,
+                    maxLines = 5,
+                )
                 if (delegationId == null) Text("Falta asignar una delegación a tu cuenta.", color = MaterialTheme.colorScheme.error)
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(requester.trim(), dueDate.trim(), territory.trim(), description.trim()) }, enabled = !saving && delegationId != null && requester.isNotBlank() && dueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
-                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Guardar")
+            TextButton(
+                onClick = {
+                    val person = selectedPerson
+                    val requesterName = person?.nombre ?: newName.trim()
+                    onSave(
+                        CommitmentCreate(
+                            delegacion = delegationId!!,
+                            solicitante = requesterName,
+                            fecha_comprometida = dueDate,
+                            territorio = territory.trim().ifBlank { delegationName },
+                            observacion = description.trim(),
+                            persona = person?.id,
+                            nuevo_rut = if (person == null) newRut.trim() else null,
+                            nuevo_nombre = if (person == null) newName.trim() else null,
+                            nuevo_telefono = if (person == null) newPhone.trim() else null,
+                        ),
+                    )
+                },
+                enabled = canSave,
+            ) {
+                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text("Guardar en agenda colectiva", color = MunicipalRed)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+
+    if (newPersonDialog) AlertDialog(
+        onDismissRequest = { newPersonDialog = false },
+        title = { Text("Agregar persona", color = MunicipalRed, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Ingresa sus datos para asociarla al compromiso.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    newRut,
+                    { newRut = it },
+                    label = { Text("RUT *") },
+                    placeholder = { Text("12345678-9") },
+                    singleLine = true,
+                    isError = newRut.isNotBlank() && !isValidChileanRut(newRut),
+                    supportingText = {
+                        if (newRut.isNotBlank() && !isValidChileanRut(newRut)) Text("Revisa el RUT y su dígito verificador.")
+                    },
+                )
+                OutlinedTextField(newName, { newName = it }, label = { Text("Nombre completo *") }, singleLine = true)
+                OutlinedTextField(newPhone, { newPhone = it }, label = { Text("Teléfono *") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { newPersonDialog = false; personQuery = "" },
+                enabled = isValidChileanRut(newRut) && newName.isNotBlank() && newPhone.isNotBlank(),
+            ) { Text("Usar esta persona", color = MunicipalRed) }
+        },
+        dismissButton = { TextButton(onClick = { newPersonDialog = false }) { Text("Cancelar") } },
     )
 }
 

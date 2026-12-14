@@ -17,6 +17,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Query
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.Part
@@ -123,6 +124,16 @@ data class CommitmentCreate(
     val fecha_comprometida: String,
     val territorio: String,
     val observacion: String,
+    val persona: Int? = null,
+    val nuevo_rut: String? = null,
+    val nuevo_nombre: String? = null,
+    val nuevo_telefono: String? = null,
+)
+data class PersonSearchResult(
+    val id: Int = 0,
+    val nombre: String = "",
+    val rut: String = "",
+    val referencia: String = "",
 )
 data class EvidenceDecision(val decision: String, val observacion: String = "")
 data class ReviewResult(val id: Int, val decision: String, val estado_evidencia: String, val estado_actividad: String)
@@ -152,6 +163,7 @@ interface SgrApi {
         @Part evidence: MultipartBody.Part,
     ): ActivityRecord
     @GET("api/compromisos/") suspend fun commitments(): List<Commitment>
+    @GET("api/movil/personas/") suspend fun searchPeople(@Query("q") query: String): List<PersonSearchResult>
     @POST("api/compromisos/") suspend fun createCommitment(@Body commitment: CommitmentCreate): Commitment
     @GET("api/movil/tubo/") suspend fun tubeSummary(): TubeSummary
     @GET("api/movil/verificaciones/") suspend fun pendingReviews(): List<EvidenceReview>

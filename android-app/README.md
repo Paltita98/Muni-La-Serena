@@ -28,6 +28,7 @@ La IP compartida actualmente usa HTTP sin cifrado. Úsala solo para pruebas con 
 
 Además de `/api/token/`, `/api/token/refresh/`, `/api/me/`, `/api/actividades/`, `/api/compromisos/` y `/api/delegaciones/`, esta app usa:
 
+- `GET /api/movil/personas/?q=...` para buscar personas mientras se escribe en el formulario de compromisos.
 - `GET /api/periodo-actual/`
 - `GET /api/movil/tubo/`
 - `GET /api/movil/verificaciones/`

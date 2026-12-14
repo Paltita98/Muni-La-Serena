@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from admin_demo_app.models import (
     Actividad, Cargo, CatalogoTipo, Compromiso, Delegacion, Evidencia, ItemMedicion,
-    Periodo, Rol, Usuario, Validacion,
+    Periodo, PersonaUsuaria, Rol, Usuario, Validacion,
 )
 
 
@@ -151,6 +151,69 @@ class ApiSecurityTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Compromiso.objects.filter(delegacion=delegation).exists())
+
+    def test_mobile_person_search_requires_auth_and_returns_matching_people(self):
+        delegation = Delegacion.objects.create(nombre='Delegación personas móvil', codigo='PERS-MOV')
+        self.funcionario.delegacion = delegation
+        self.funcionario.save(update_fields=['delegacion'])
+        person = PersonaUsuaria.objects.create(
+            referencia_anonima='CASO-MOV-01', rut='19864005-0', nombre='María Soto',
+        )
+
+        unauthenticated = self.client.get('/api/movil/personas/', {'q': 'María'})
+        self.assertEqual(unauthenticated.status_code, 401)
+        self._authenticate(self.funcionario)
+        response = self.client.get('/api/movil/personas/', {'q': 'María'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data[0]['id'], person.pk)
+        self.assertEqual(response.data[0]['nombre'], 'María Soto')
+        self.assertEqual(response.data[0]['rut'], '19864005-0')
+
+    def test_commitment_reuses_existing_person_and_creates_new_person_with_valid_rut(self):
+        delegation = Delegacion.objects.create(nombre='Delegación compromiso móvil', codigo='COMP-MOV')
+        self.funcionario.delegacion = delegation
+        self.funcionario.save(update_fields=['delegacion'])
+        person = PersonaUsuaria.objects.create(
+            referencia_anonima='CASO-COMP-01', rut='12345678-5', nombre='Ana Pérez',
+        )
+        self._authenticate(self.funcionario)
+
+        existing_response = self.client.post('/api/compromisos/', {
+            'delegacion': delegation.pk,
+            'persona': person.pk,
+            'solicitante': person.nombre,
+            'fecha_comprometida': '2026-03-15',
+            'territorio': 'Las Compañías',
+            'observacion': 'Orientación vecinal',
+        }, format='json')
+        new_response = self.client.post('/api/compromisos/', {
+            'delegacion': delegation.pk,
+            'solicitante': 'Luis Rojas',
+            'nuevo_rut': '19864005-0',
+            'nuevo_nombre': 'Luis Rojas',
+            'nuevo_telefono': '+56912345678',
+            'fecha_comprometida': '2026-03-20',
+            'territorio': 'La Antena',
+            'observacion': 'Visita de seguimiento',
+        }, format='json')
+        invalid_rut_response = self.client.post('/api/compromisos/', {
+            'delegacion': delegation.pk,
+            'solicitante': 'Persona inválida',
+            'nuevo_rut': '12345678-0',
+            'nuevo_nombre': 'Persona inválida',
+            'nuevo_telefono': '+56912345678',
+            'fecha_comprometida': '2026-03-21',
+            'territorio': 'Centro',
+        }, format='json')
+
+        self.assertEqual(existing_response.status_code, 201, existing_response.data)
+        self.assertEqual(new_response.status_code, 201, new_response.data)
+        self.assertEqual(invalid_rut_response.status_code, 400)
+        self.assertEqual(Compromiso.objects.get(pk=existing_response.data['id']).persona, person)
+        created = Compromiso.objects.get(pk=new_response.data['id'])
+        self.assertEqual(created.persona.nombre, 'Luis Rojas')
+        self.assertEqual(created.persona.telefono, '+56912345678')
 
     def test_delegate_can_list_and_reject_pending_evidence_in_own_delegation(self):
         delegation = Delegacion.objects.create(nombre='Delegación API móvil', codigo='API-MOVIL')
