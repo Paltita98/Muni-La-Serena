@@ -311,7 +311,7 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
                 StaffTab.entries.forEach { item ->
                     NavigationBarItem(
                         selected = tab == item,
-                        onClick = { tab = item },
+                        onClick = { selectedActivity = null; tab = item },
                         icon = { Icon(item.icon, contentDescription = item.label) },
                         label = { Text(item.label) },
                         colors = municipalNavigationColors(),
@@ -617,7 +617,13 @@ private fun CommitmentDialog(
                 searchResults = results
                 if (results.isEmpty()) searchMessage = "No hay coincidencias. Puedes agregar una persona nueva."
             }
-            .onFailure { searchMessage = it.toReadableMessage() }
+            .onFailure {
+                searchMessage = if ((it as? retrofit2.HttpException)?.code() == 404) {
+                    "La búsqueda de personas aún no está habilitada en el servidor. Hay que actualizar la API."
+                } else {
+                    it.toReadableMessage()
+                }
+            }
     }
 
     val hasRequester = selectedPerson != null || (newRut.isNotBlank() && newName.isNotBlank() && newPhone.isNotBlank())
@@ -680,21 +686,29 @@ private fun CommitmentDialog(
                     }
                 }
 
-                OutlinedTextField(
-                    value = dueDate,
-                    onValueChange = {},
-                    readOnly = true,
+                Surface(
                     modifier = Modifier.fillMaxWidth().clickable {
                         val today = java.time.LocalDate.now()
                         DatePickerDialog(context, { _, year, month, day ->
                             dueDate = "%04d-%02d-%02d".format(year, month + 1, day)
                         }, today.year, today.monthValue - 1, today.dayOfMonth).show()
                     },
-                    label = { Text("Fecha comprometida *") },
-                    placeholder = { Text("Seleccionar fecha") },
-                    trailingIcon = { Text("▦", color = MunicipalRed, modifier = Modifier.padding(end = 14.dp)) },
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MunicipalRed, focusedLabelColor = MunicipalRed),
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.White,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB8B8B8)),
                 )
+                {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Fecha comprometida *", style = MaterialTheme.typography.labelSmall, color = Ink.copy(alpha = .65f))
+                            Text(dueDate.ifBlank { "Seleccionar fecha" }, style = MaterialTheme.typography.bodyLarge, color = if (dueDate.isBlank()) Ink.copy(alpha = .5f) else Ink)
+                        }
+                        Text("▦", color = MunicipalRed, fontSize = 22.sp)
+                    }
+                }
                 OutlinedTextField(
                     value = delegationName,
                     onValueChange = {},
