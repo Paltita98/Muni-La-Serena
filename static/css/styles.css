@@ -749,9 +749,12 @@ button:hover {
     overflow-y: visible;
   }
 
-  .page-shell main > header {
+  .page-shell > .flex.h-screen.overflow-hidden > main > header {
     height: auto;
-    min-height: 4rem;
+    min-height: 0;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
     flex-wrap: wrap;
     gap: 0.5rem;
     padding: 0.75rem 1rem;
