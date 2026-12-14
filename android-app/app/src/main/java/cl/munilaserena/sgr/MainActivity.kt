@@ -73,6 +73,13 @@ private fun isValidChileanRut(value: String): Boolean {
     return suppliedDigit == expectedDigit
 }
 
+private fun Commitment.belongsToPeriod(period: PeriodInfo): Boolean {
+    val periodId = this.periodo
+    if (periodId != null) return periodId == period.id
+    val createdDate = fecha_registro.substringBefore('T')
+    return createdDate.isNotBlank() && createdDate >= period.fecha_inicio && createdDate <= period.fecha_termino
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -283,6 +290,9 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
 
     suspend fun reload() {
         loading = true
+        period = null
+        activities = emptyList()
+        commitments = emptyList()
         runCatching {
             val active = api.currentPeriod().periodo
             val activityList = api.activities()
@@ -291,7 +301,7 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
         }.onSuccess { (active, activityList, commitmentList) ->
             period = active
             activities = activityList.filter { active != null && it.periodo == active.id }
-            commitments = commitmentList.filter { active != null && it.periodo == active.id }
+            commitments = commitmentList.filter { active != null && it.belongsToPeriod(active) }
             message = null
         }.onFailure { message = it.toReadableMessage() }
         loading = false
@@ -350,7 +360,7 @@ private fun StaffShell(api: SgrApi, store: SessionStore, user: UserProfile, onLo
                     user,
                     onCreated = { created ->
                         commitments = (listOf(created) + commitments.filterNot { it.id == created.id })
-                            .filter { period != null && it.periodo == period?.id }
+                            .filter { period != null && it.belongsToPeriod(period!!) }
                         tab = StaffTab.COMMITMENTS
                         scope.launch { reload() }
                     },

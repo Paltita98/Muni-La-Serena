@@ -80,6 +80,7 @@ data class Commitment(
     val folio: String = "",
     val delegacion: Int? = null,
     val periodo: Int? = null,
+    val fecha_registro: String = "",
     val solicitante_nombre: String = "",
     val solicitante: String = "",
     val territorio: String? = null,
