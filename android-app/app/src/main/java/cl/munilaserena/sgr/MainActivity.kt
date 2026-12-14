@@ -74,10 +74,7 @@ private fun isValidChileanRut(value: String): Boolean {
 }
 
 private fun Commitment.belongsToPeriod(period: PeriodInfo): Boolean {
-    val periodId = this.periodo
-    if (periodId != null) return periodId == period.id
-    val createdDate = fecha_registro.substringBefore('T')
-    return createdDate.isNotBlank() && createdDate >= period.fecha_inicio && createdDate <= period.fecha_termino
+    return periodo == period.id
 }
 
 class MainActivity : ComponentActivity() {
